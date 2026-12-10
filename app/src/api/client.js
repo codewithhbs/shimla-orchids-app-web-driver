@@ -9,9 +9,9 @@ import * as SecureStore from "expo-secure-store";
 export const API_URL = (
   process.env.EXPO_PUBLIC_API_URL ||
   Constants.expoConfig?.extra?.apiUrl ||
-  "http://192.168.1.21:5000/api/v1"
+  "https://shimlaapi.hbssuite.com/api/v1"
 ).replace(/\/$/, "");
-export const BASE = `http://192.168.1.21:5000/api/v1/customer`;
+export const BASE = `https://shimlaapi.hbssuite.com/api/v1/customer`;
 
 const TOKENS = "so.tokens";
 let tokens = null;
