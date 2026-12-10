@@ -1,0 +1,44 @@
+@import "tailwindcss";
+@import "@fontsource-variable/plus-jakarta-sans";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --color-brand-50: #eff8ef;
+  --color-brand-100: #d8eed9;
+  --color-brand-200: #b3dcb6;
+  --color-brand-300: #82c389;
+  --color-brand-400: #52a55c;
+  --color-brand-500: #34893f;
+  --color-brand-600: #266e31;
+  --color-brand-700: #1f5a2e;
+  --color-brand-800: #1b4826;
+  --color-brand-900: #173c21;
+  --color-apple: #e23b3b;
+  --color-cream: #fbf8f1;
+}
+
+html { scroll-behavior: smooth; }
+body { @apply bg-white text-stone-800 antialiased; }
+
+@utility container-x { @apply mx-auto w-full max-w-[1500px] px-4 sm:px-6 lg:px-8; }
+@utility btn { @apply inline-flex items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50; }
+@utility btn-primary { @apply btn bg-brand-700 text-white shadow-sm hover:bg-brand-800; }
+@utility btn-outline { @apply btn border border-stone-300 bg-white text-stone-700 hover:border-brand-600 hover:text-brand-700; }
+@utility btn-light { @apply btn bg-brand-50 text-brand-800 hover:bg-brand-100; }
+@utility input { @apply w-full rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-sm outline-none transition placeholder:text-stone-400 focus:border-brand-600 focus:ring-4 focus:ring-brand-100; }
+@utility label { @apply mb-1.5 block text-sm font-medium text-stone-700; }
+@utility card { @apply rounded-2xl border border-stone-200 bg-white; }
+@utility chip { @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold; }
+@utility section { @apply py-12 sm:py-16; }
+@utility h-section { @apply text-2xl font-extrabold tracking-tight text-stone-900 sm:text-3xl; }
+@utility no-scrollbar { scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
+
+.prose-content h1, .prose-content h2 { @apply mt-8 mb-3 text-2xl font-bold text-stone-900; }
+.prose-content h3 { @apply mt-6 mb-2 text-xl font-semibold text-stone-900; }
+.prose-content p { @apply my-3 leading-7 text-stone-700; }
+.prose-content ul { @apply my-3 list-disc pl-6 text-stone-700; }
+.prose-content ol { @apply my-3 list-decimal pl-6 text-stone-700; }
+.prose-content a { @apply text-brand-700 underline; }
+.prose-content img { @apply my-4 rounded-2xl; }
+.prose-content table { @apply my-4 w-full text-sm; }
+.prose-content td, .prose-content th { @apply border border-stone-200 px-3 py-2; }

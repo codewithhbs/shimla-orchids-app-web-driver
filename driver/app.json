@@ -1,0 +1,112 @@
+{
+  "expo": {
+    "name": "Shimla Orchids Rider",
+    "slug": "shimla-orchids-rider",
+    "scheme": "shimlarider",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#FFFFFF",
+    "primaryColor": "#1F5A2E",
+    "ios": {
+      "bundleIdentifier": "com.shimlaorchids.rider",
+      "googleServicesFile": "./GoogleService-Info.plist",
+      "supportsTablet": false,
+      "entitlements": {
+        "aps-environment": "development"
+      },
+      "infoPlist": {
+        "UIBackgroundModes": [
+          "location",
+          "remote-notification"
+        ],
+        "NSLocationWhenInUseUsageDescription": "Your location is used to navigate to stores and customers.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "While you are online, your location is shared with the customer and store so they can track the delivery, even when the app is in the background.",
+        "NSCameraUsageDescription": "Take a photo as proof of delivery.",
+        "NSPhotoLibraryUsageDescription": "Attach a proof of delivery photo.",
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "com.shimlaorchids.rider",
+      "googleServicesFile": "./google-services.json",
+      "adaptiveIcon": {
+        "backgroundColor": "#FFFFFF",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "edgeToEdgeEnabled": true,
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ]
+    },
+    "plugins": [
+      "expo-router",
+      "expo-status-bar",
+      "expo-image",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 160,
+          "resizeMode": "contain",
+          "backgroundColor": "#FFFFFF"
+        }
+      ],
+      "expo-secure-store",
+      [
+        "expo-notifications",
+        {
+          "color": "#1F5A2E",
+          "sounds": [
+            "./assets/sounds/delivery_alert.wav"
+          ],
+          "icon": "./assets/android-icon-monochrome.png"
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "While you are online, your location is shared with the customer and store so they can track the delivery, even when the app is in the background.",
+          "locationWhenInUsePermission": "Your location is used to navigate to stores and customers.",
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true,
+          "isIosBackgroundLocationEnabled": true
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": false
+        }
+      ],
+      "@react-native-firebase/app",
+      "@react-native-firebase/messaging",
+      [
+        "expo-build-properties",
+        {
+          "ios": {
+            "useFrameworks": "dynamic"
+          }
+        }
+      ],
+      "expo-updates",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Attach a proof of delivery photo.",
+          "cameraPermission": "Take a photo as proof of delivery."
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}
