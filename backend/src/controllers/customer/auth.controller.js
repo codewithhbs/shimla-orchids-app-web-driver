@@ -33,7 +33,7 @@ export async function sendOtp(req, res) {
   const wait = await redis.set(k('wait', m), 1, 'EX', Number(process.env.OTP_RESEND_SECONDS || 30), 'NX');
   if (!wait) throw new ApiError(429, 'Wait before resending');
   // const otp = String(crypto.randomInt(100000, 1000000));
-  const otp = 123456; // for testing
+  const otp = String(123456); // for testing
   console.log(`Sending OTP to ${m}: ${otp}`); // Log the OTP for debugging purposes
   await redis.set(k('otp', m), hash(otp), 'EX', Number(process.env.OTP_EXPIRES_SECONDS || 300));
   if (env.NODE_ENV === 'development') logger.info(`DEV OTP ${m}: ${otp}`);

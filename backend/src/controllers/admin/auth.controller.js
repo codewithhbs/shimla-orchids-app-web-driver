@@ -45,7 +45,8 @@ export async function sendOtp(req, res) {
   );
   if (!wait) throw new ApiError(429, "Wait before resending");
   // const otp = String(crypto.randomInt(100000, 1000000));
-  const otp = 123456; // for testing
+  const otp = String(123456); // for testing
+
   await redis.set(
     k("otp", m),
     hash(otp),
