@@ -1,6 +1,6 @@
 'use client';
 
-export const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/v1';
+export const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://shimlaapi.hbssuite.com/api/v1';
 const KEY = 'so_web_auth';
 
 export const tokens = {
