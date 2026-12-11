@@ -149,53 +149,64 @@ export function Stats({ stats = [], dark }) {
   };
 
   return (
-    <section className={`relative overflow-hidden py-5 sm:py-8 `}>
-      <div className="container-x">
-        <div className={`grid grid-cols-2 gap-3 sm:gap-4 ${
+    <section className="relative w-full py-3 sm:py-6">
+      <div
+        className={`grid w-full grid-cols-2 gap-3 sm:gap-4 ${
           gridCols[Math.min(stats.length, 4)] || 'lg:grid-cols-4'
-        }`}>
-          {stats.map((s, i) => (
+        }`}
+      >
+        {stats.map((s, i) => (
+          <div
+            key={i}
+            className={`group relative flex min-w-0 flex-col items-start gap-3 overflow-hidden rounded-2xl p-3 sm:flex-row sm:items-center sm:gap-4 sm:p-5 ${
+              dark
+                ? 'border border-white/10 bg-white/[0.09] text-white hover:bg-white/[0.14]'
+                : 'border border-stone-100 bg-white text-stone-900 shadow-sm hover:border-green-200 hover:shadow-lg sm:hover:-translate-y-1'
+            }`}
+          >
+            {/* Icon */}
             <div
-              key={i}
-              className={`group relative flex items-center gap-3 overflow-hidden rounded-2xl p-4 transition-all duration-300 sm:gap-4 sm:p-5 ${
+              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl sm:h-14 sm:w-14 sm:rounded-2xl ${
                 dark
-                  ? 'border border-white/10 bg-white/[0.09] text-white hover:bg-white/[0.14]'
-                  : 'border border-stone-100 bg-white text-stone-900 shadow-sm hover:-translate-y-1 hover:border-green-200 hover:shadow-lg'
+                  ? 'bg-white/10 text-lime-300 group-hover:bg-lime-400 group-hover:text-green-950'
+                  : 'bg-green-50 text-green-700 group-hover:bg-green-700 group-hover:text-white'
               }`}
             >
-              {/* Icon */}
-              <div
-                className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-all duration-300 sm:h-14 sm:w-14 sm:rounded-2xl ${
-                  dark
-                    ? 'bg-white/10 text-lime-300 group-hover:bg-lime-400 group-hover:text-green-950'
-                    : 'bg-green-50 text-green-700 group-hover:bg-green-700 group-hover:text-white'
+              <Icon
+                name={s.icon}
+                className="h-5 w-5 sm:h-6 sm:w-6"
+              />
+            </div>
+
+            {/* Stat Content */}
+            <div className="relative z-10 min-w-0 w-full">
+              <p
+                className={`text-xl font-extrabold leading-tight tracking-tight sm:text-2xl lg:text-3xl ${
+                  dark ? 'text-white' : 'text-stone-900'
                 }`}
               >
-                <Icon name={s.icon} className="h-5 w-5 sm:h-6 sm:w-6" />
-              </div>
+                {s.value}
+              </p>
 
-              {/* Stat Content */}
-              <div className="min-w-0">
-                <p className="text-xl font-extrabold tracking-tight sm:text-3xl">
-                  {s.value}
-                </p>
-
-                <p className={`mt-1 text-xs font-medium leading-4 sm:text-sm ${
+              <p
+                className={`mt-1 text-xs font-medium leading-4 sm:text-sm ${
                   dark ? 'text-white/65' : 'text-stone-500'
-                }`}>
-                  {s.label}
-                </p>
-              </div>
+                }`}
+              >
+                {s.label}
+              </p>
+            </div>
 
-              {/* Decorative accent */}
-              <div className={`absolute -bottom-5 -right-5 h-16 w-16 rounded-full blur-2xl transition-opacity ${
+            {/* Decorative accent */}
+            <div
+              className={`pointer-events-none absolute -bottom-5 -right-5 h-16 w-16 rounded-full blur-2xl transition-opacity ${
                 dark
                   ? 'bg-lime-400/10 opacity-50 group-hover:opacity-100'
                   : 'bg-green-400/10 opacity-0 group-hover:opacity-100'
-              }`} />
-            </div>
-          ))}
-        </div>
+              }`}
+            />
+          </div>
+        ))}
       </div>
     </section>
   );

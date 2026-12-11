@@ -94,13 +94,15 @@ export default async function Home() {
         <CategoryRail key={c._id} c={c} store={store} />
       ))}
 
-      {site.stats?.length > 0 && (
-        <section className="container-x pt-8">
-          <div className="rounded-3xl bg-green-50 px-4 py-8">
-            <Stats stats={site.stats} />
-          </div>
-        </section>
-      )}
+
+{site.stats?.length > 0 && (
+  <section className="container-x pt-6 sm:pt-8">
+    <div className="rounded-3xl bg-green-50 px-3 py-5 sm:px-5 sm:py-8 lg:px-8">
+      <Stats stats={site.stats} />
+    </div>
+  </section>
+)}
+
 
       {site.features?.length > 0 && (
         <section className="container-x pt-8 sm:pt-12">
