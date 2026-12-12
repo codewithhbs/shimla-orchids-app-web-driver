@@ -29,6 +29,7 @@ try {
     ['business_state', 'general', 'Himachal Pradesh', false], ['delivery_open', 'delivery', true, true],
     ['cod_enabled', 'payment', true, true], ['delivery_tax_percent', 'payment', 0, false],
     ['coupon_borne_by', 'payment', 'vendor', false], ['driver_earning', 'delivery', 3000, false],
+    ['refund_window_hours', 'order', 48, false], // customers can request an item refund this long after delivery
     ['slot_template', 'delivery', [{ start: '07:00', end: '10:00', capacity: 20 }, { start: '16:00', end: '19:00', capacity: 20 }], false],
   ];
   for (const [key, group, value, isPublic] of settings) await upsert(Setting, { key, store: null }, { group, value, isPublic });

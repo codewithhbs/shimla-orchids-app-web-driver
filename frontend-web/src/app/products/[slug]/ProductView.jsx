@@ -5,7 +5,7 @@ import { Star, Truck, ShieldCheck, RotateCcw, ChevronRight, ChevronDown, Share2,
 import toast from 'react-hot-toast';
 import { useApp } from '@/context/Providers';
 import { api } from '@/lib/api';
-import { rupees, off, img, date } from '@/lib/format';
+import { rupees, off, img, date, badgeColor } from '@/lib/format';
 import { QtyButton } from '@/components/ProductCard';
 import StoreProducts from '@/components/StoreProducts';
 
@@ -109,6 +109,7 @@ export default function ProductView({ initial, related = [], relatedStore }) {
         <div className="min-w-0 space-y-4">
           <div className="rounded-3xl border border-stone-100 p-4 sm:p-6">
             <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold">
+              {p.badges?.map((b) => <span key={b} className={`rounded-md px-2 py-1 text-white ${badgeColor(b)}`}>{b}</span>)}
               {p.isOrganic && <span className="flex items-center gap-1 rounded-md bg-green-50 px-2 py-1 text-green-700"><Leaf className="h-3 w-3" /> Organic</span>}
               {p.isFeatured && <span className="flex items-center gap-1 rounded-md bg-violet-50 px-2 py-1 text-violet-700"><Zap className="h-3 w-3" /> Featured</span>}
               {avg > 0 && (
@@ -224,7 +225,7 @@ export default function ProductView({ initial, related = [], relatedStore }) {
 
           {p.tags?.length > 0 && (
             <div className="flex flex-wrap gap-2">
-              {p.tags.map((t) => <span key={t} className="rounded-full bg-stone-50 px-3 py-1 text-xs font-medium text-stone-500">#{t}</span>)}
+              {p.tags.map((t) => <Link key={t} href={`/products?q=${encodeURIComponent(t)}`} className="rounded-full bg-lime-100 px-3 py-1 text-xs font-medium text-green-800 hover:bg-lime-200">#{t}</Link>)}
             </div>
           )}
         </div>

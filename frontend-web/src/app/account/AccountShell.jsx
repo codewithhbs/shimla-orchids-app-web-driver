@@ -1,13 +1,14 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { User, Package, MapPin, Bell, Headphones, LogOut } from 'lucide-react';
+import { User, Package, Wallet, MapPin, Bell, Headphones, LogOut } from 'lucide-react';
 import { useApp } from '@/context/Providers';
 import RequireLogin from '@/components/RequireLogin';
 
 const NAV = [
   { href: '/account', label: 'Profile', icon: User },
   { href: '/orders', label: 'My orders', icon: Package },
+  { href: '/account/wallet', label: 'Wallet', icon: Wallet },
   { href: '/account/addresses', label: 'Addresses', icon: MapPin },
   { href: '/account/notifications', label: 'Notifications', icon: Bell },
   { href: '/account/support', label: 'Help & support', icon: Headphones },

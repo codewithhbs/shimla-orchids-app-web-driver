@@ -8,7 +8,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Screen } from '../components/Screen';
 import { IconButton, EmptyState } from '../components/ui';
@@ -36,8 +36,9 @@ const getCategoryEmoji = (name = '') => {
 };
 
 export default function Search() {
-  const [text, setText] = useState('');
-  const [q, setQ] = useState('');
+  const { q: initial = '' } = useLocalSearchParams();
+  const [text, setText] = useState(String(initial));
+  const [q, setQ] = useState(String(initial));
   const [tab, setTab] = useState('all');
 
   const recent = usePrefs((s) => s.recentSearches);
@@ -61,6 +62,12 @@ export default function Search() {
   );
 
   const list = usePaged(q.length >= 2 ? '/products' : null, params);
+
+  const suggest = useApi(q.length >= 2 ? '/search/suggest' : null, useMemo(() => ({ ...storeParams(), q }), [q, storeId])); // eslint-disable-line react-hooks/exhaustive-deps
+  const suggestions = [
+    ...(suggest.data?.products || []).map((p) => ({ key: p._id, label: p.name, run: () => { usePrefs.getState().addSearch(q); router.push(`/product/${p.slug}`); } })),
+    ...(suggest.data?.tags || []).map((t) => ({ key: `tag-${t}`, label: `#${t}`, run: () => submit(t) })),
+  ];
 
   const submit = (value = text) => {
     const v = value.trim();
@@ -104,7 +111,7 @@ export default function Search() {
               value={text}
               onChangeText={setText}
               autoFocus
-              placeholder="Search fruits, vegetables..."
+              placeholder="Search apple, सेब, aam..."
               placeholderTextColor="#9A9F99"
               returnKeyType="search"
               onSubmitEditing={() => submit()}
@@ -132,6 +139,24 @@ export default function Search() {
               <Text style={styles.resultsTitle}>Results</Text>
               <Text style={styles.resultsQuery}>for "{q}"</Text>
             </View>
+
+            {/* Auto suggestions */}
+            {suggestions.length > 0 && (
+              <ScrollView
+                horizontal
+                keyboardShouldPersistTaps="handled"
+                showsHorizontalScrollIndicator={false}
+                style={{ flexGrow: 0 }}
+                contentContainerStyle={styles.filters}
+              >
+                {suggestions.map((s) => (
+                  <Pressable key={s.key} onPress={s.run} style={styles.suggestion}>
+                    <Ionicons name="search-outline" size={13} color={GREEN} />
+                    <Text style={styles.filterText}>{s.label}</Text>
+                  </Pressable>
+                ))}
+              </ScrollView>
+            )}
 
             {/* Category filters */}
             <ScrollView
@@ -569,6 +594,18 @@ const styles = StyleSheet.create({
     backgroundColor: '#F4F6F2',
     borderWidth: 1,
     borderColor: '#EBEEE8',
+  },
+
+  suggestion: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#DCE8D6',
+    backgroundColor: '#FAFCF9',
   },
 
   filterActive: {

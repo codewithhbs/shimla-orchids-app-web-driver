@@ -46,7 +46,7 @@ export function Orders() {
           <div className="w-48"><RefSelect endpoint="/stores" value={f.store} onChange={(v) => set('store', v)} placeholder="All branches" /></div>
           <select className="input w-auto" value={f.status} onChange={(e) => set('status', e.target.value)}><option value="">All status</option>{ORDER_STATUS.map((x) => <option key={x} value={x}>{x.replace(/_/g, ' ')}</option>)}</select>
           <select className="input w-auto" value={f.paymentMethod} onChange={(e) => set('paymentMethod', e.target.value)}><option value="">COD + Online</option><option value="cod">COD</option><option value="online">Online</option></select>
-          <select className="input w-auto" value={f.paymentStatus} onChange={(e) => set('paymentStatus', e.target.value)}><option value="">All payment</option>{['pending', 'paid', 'failed', 'refund_initiated', 'refunded'].map((x) => <option key={x} value={x}>{x.replace(/_/g, ' ')}</option>)}</select>
+          <select className="input w-auto" value={f.paymentStatus} onChange={(e) => set('paymentStatus', e.target.value)}><option value="">All payment</option>{['pending', 'paid', 'failed', 'refund_initiated', 'partially_refunded', 'refunded'].map((x) => <option key={x} value={x}>{x.replace(/_/g, ' ')}</option>)}</select>
           <input type="date" className="input w-auto" value={f.from} onChange={(e) => set('from', e.target.value)} />
           <input type="date" className="input w-auto" value={f.to} onChange={(e) => set('to', e.target.value)} />
           <button onClick={() => set('unseen', f.unseen ? '' : 'true')} className={`btn ${f.unseen ? 'bg-amber-500 text-white' : 'border border-stone-200 bg-white text-stone-600'}`}><Bell className="h-4 w-4" />Unseen</button>
@@ -64,7 +64,7 @@ export function Orders() {
                     <td className="td">{o.store?.name}</td>
                     <td className="td">{o.items?.length}</td>
                     <td className="td"><Money v={o.total} /></td>
-                    <td className="td"><p className="text-xs font-semibold uppercase">{o.paymentMethod}</p><StatusPill s={o.paymentStatus} /></td>
+                    <td className="td"><p className="text-xs font-semibold uppercase">{o.paymentMethod}{o.channel === 'vendor' && <span className="badge ml-1 bg-amber-100 text-amber-800">Bulk</span>}</p><StatusPill s={o.paymentStatus} /></td>
                     <td className="td"><StatusPill s={o.status} /></td>
                     <td className="td"><When v={o.createdAt} /></td>
                   </tr>
@@ -117,7 +117,8 @@ export function OrderDetail() {
   const next = (FLOW[o.status] || []).filter((s) => s !== 'cancelled');
   const canCancel = FLOW[o.status]?.includes('cancelled');
   const a = o.addressSnapshot || {};
-  const paidOnline = o.paymentMethod === 'online' && o.paymentStatus === 'paid';
+  const paidOnline = o.paymentMethod === 'online' && ['paid', 'partially_refunded'].includes(o.paymentStatus);
+  const refundable = payments.some((p) => p.status === 'paid') && o.paymentStatus !== 'refunded';
 
   return (
     <>
@@ -188,10 +189,10 @@ export function OrderDetail() {
           </Section>
 
           <Section title="Payment">
-            <div className="flex items-center justify-between"><span className="text-sm font-semibold uppercase">{o.paymentMethod}</span><StatusPill s={o.paymentStatus} /></div>
+            <div className="flex items-center justify-between"><span className="text-sm font-semibold uppercase">{o.paymentMethod}{o.channel === 'vendor' && <span className="badge ml-2 bg-amber-100 text-amber-800">Bulk vendor</span>}</span><StatusPill s={o.paymentStatus} /></div>
             {payments.map((p) => <div key={p._id} className="mt-3 flex justify-between text-sm"><span className="text-stone-500">{p.razorpayPaymentId || p.method} · <StatusPill s={p.status} /></span><span>{rupees(p.amount)}</span></div>)}
-            {refunds.length > 0 && <div className="mt-4 border-t border-stone-100 pt-3"><p className="label">Refunds</p>{refunds.map((r) => <div key={r._id} className="flex justify-between text-sm"><StatusPill s={r.status} /><span>{rupees(r.amount)}</span></div>)}</div>}
-            {paidOnline && can('payments.write') && <button className="btn-ghost mt-4 w-full" onClick={() => setModal({ type: 'refund', amount: o.total, reason: '' })}><Undo2 className="h-4 w-4" />Create refund</button>}
+            {refunds.length > 0 && <div className="mt-4 border-t border-stone-100 pt-3"><p className="label">Refunds</p>{refunds.map((r) => <div key={r._id} className="mb-1.5"><div className="flex justify-between text-sm"><StatusPill s={r.status} /><span>{rupees(r.amount)} → {r.destination === 'wallet' ? 'wallet' : 'razorpay'}</span></div>{r.items?.length > 0 && <p className="text-xs text-stone-500">{r.items.map((i) => `${i.name} × ${i.quantity}`).join(', ')}</p>}</div>)}</div>}
+            {refundable && can('payments.write') && <button className="btn-ghost mt-4 w-full" onClick={() => setModal({ type: 'refund', qty: {}, amount: null, reason: '', destination: paidOnline ? 'original' : 'wallet' })}><Undo2 className="h-4 w-4" />Create refund</button>}
           </Section>
 
           <Section title="Invoice">
@@ -218,8 +219,29 @@ export function OrderDetail() {
         </div>}
       </Modal>
       <Modal open={modal?.type === 'refund'} onClose={() => setModal(null)} title="Create refund"
-        footer={<><button className="btn-ghost" onClick={() => setModal(null)}>Cancel</button><button className="btn-primary" disabled={busy} onClick={() => act(() => post('/refunds', { order: id, amount: modal.amount, reason: modal.reason }), 'Refund requested — approve it in Refunds')}>Create</button></>}>
-        {modal?.type === 'refund' && <div className="space-y-4"><Field label="Amount"><MoneyInput value={modal.amount} onChange={(v) => setModal({ ...modal, amount: v })} /></Field><Field label="Reason"><input className="input" value={modal.reason} onChange={(e) => setModal({ ...modal, reason: e.target.value })} /></Field></div>}
+        footer={<><button className="btn-ghost" onClick={() => setModal(null)}>Cancel</button><button className="btn-primary" disabled={busy} onClick={() => {
+          const items = Object.entries(modal.qty).filter(([, n]) => n > 0).map(([variant, quantity]) => ({ variant, quantity }));
+          act(() => post('/refunds', { order: id, reason: modal.reason, destination: modal.destination, ...(items.length ? { items } : { amount: modal.amount }) }), 'Refund requested — approve it in Refunds');
+        }}>Create</button></>}>
+        {modal?.type === 'refund' && <div className="space-y-4">
+          <div>
+            <p className="label">Refund by item (amount is calculated)</p>
+            {o.items.map((i) => (
+              <div key={i.variant} className="flex items-center justify-between gap-3 py-1 text-sm">
+                <span className="min-w-0 flex-1 truncate">{i.name} {i.label} × {i.quantity}</span>
+                <input type="number" min="0" max={i.quantity} className="input w-20" placeholder="0" value={modal.qty[i.variant] || ''} onChange={(e) => setModal({ ...modal, qty: { ...modal.qty, [i.variant]: Math.min(i.quantity, Math.max(0, Math.floor(Number(e.target.value) || 0))) } })} />
+              </div>
+            ))}
+          </div>
+          {!Object.values(modal.qty).some(Boolean) && <Field label="Or a custom amount"><MoneyInput value={modal.amount} onChange={(v) => setModal({ ...modal, amount: v })} /></Field>}
+          <Field label="Send money to">
+            <select className="input" value={modal.destination} onChange={(e) => setModal({ ...modal, destination: e.target.value })}>
+              {paidOnline && <option value="original">Razorpay (original payment)</option>}
+              <option value="wallet">Customer wallet</option>
+            </select>
+          </Field>
+          <Field label="Reason"><input className="input" value={modal.reason} onChange={(e) => setModal({ ...modal, reason: e.target.value })} /></Field>
+        </div>}
       </Modal>
       <Modal open={modal?.type === 'earning'} onClose={() => setModal(null)} title="Add driver earning"
         footer={<><button className="btn-ghost" onClick={() => setModal(null)}>Cancel</button><button className="btn-primary" disabled={busy} onClick={() => act(() => post(`/orders/${id}/earning`, { amount: modal.amount }), 'Earning added')}>Add</button></>}>

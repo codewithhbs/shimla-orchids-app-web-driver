@@ -11,6 +11,7 @@ import { rupees, dateTime, img, telHref, STATUS_LABEL } from '@/lib/format';
 import { Modal, PageSpinner, Spinner, Empty } from '@/components/ui';
 import RequireLogin from '@/components/RequireLogin';
 import StatusBadge from '@/components/StatusBadge';
+import RefundRequest, { DestinationPicker } from './RefundRequest';
 
 const FLOW = ['placed', 'accepted', 'processing', 'ready', 'out_for_delivery', 'delivered'];
 const ICONS = { placed: ClipboardCheck, accepted: ThumbsUp, processing: Package, ready: ShoppingBag, out_for_delivery: Bike, delivered: Home };
@@ -104,6 +105,7 @@ function Detail({ id }) {
   const [err, setErr] = useState('');
   const [cancelOpen, setCancelOpen] = useState(false);
   const [reason, setReason] = useState('');
+  const [refundTo, setRefundTo] = useState('wallet');
   const [review, setReview] = useState(null);
   const [busy, setBusy] = useState('');
   const [showSteps, setShowSteps] = useState(true);
@@ -159,7 +161,7 @@ function Detail({ id }) {
   const cancel = async () => {
     setBusy('cancel');
     try {
-      await post(`/orders/${id}/cancel`, reason ? { reason } : {});
+      await post(`/orders/${id}/cancel`, { refundTo, ...(reason && { reason }) });
       toast.success('Order cancelled');
       setCancelOpen(false);
       load();
@@ -315,10 +317,16 @@ function Detail({ id }) {
               <div className="flex justify-between"><span className="text-stone-500">Delivery</span><span>{order.deliveryCharge ? rupees(order.deliveryCharge) : <b className="text-green-600">FREE</b>}</span></div>
               {order.tax > 0 && <div className="flex justify-between"><span className="text-stone-500">Taxes</span><span>{rupees(order.tax)}</span></div>}
               <div className="flex justify-between border-t border-dashed border-stone-200 pt-3 text-base font-extrabold"><span>Total</span><span>{rupees(order.total)}</span></div>
-              <p className="text-xs text-stone-500">{order.paymentMethod === 'cod' ? 'Cash on delivery' : 'Online payment'} · <span className="capitalize">{order.paymentStatus}</span></p>
+              <p className="text-xs text-stone-500">{{ cod: 'Cash on delivery', wallet: 'Shimla Wallet' }[order.paymentMethod] || 'Online payment'} · <span className="capitalize">{order.paymentStatus.replaceAll('_', ' ')}</span></p>
             </div>
             {refunds?.map((r) => (
-              <p key={r._id} className="mt-3 flex items-center gap-2 rounded-xl bg-sky-50 p-2.5 text-xs text-sky-900"><RotateCcw className="h-4 w-4 shrink-0" /> Refund {rupees(r.amount)} · {r.status}</p>
+              <p key={r._id} className="mt-3 flex items-start gap-2 rounded-xl bg-sky-50 p-2.5 text-xs text-sky-900">
+                <RotateCcw className="h-4 w-4 shrink-0" />
+                <span>
+                  Refund {rupees(r.amount)} · {r.status} · to {r.destination === 'wallet' ? 'wallet' : 'original payment'}
+                  {r.items?.length > 0 && <span className="block text-sky-700">{r.items.map((i) => `${i.name} × ${i.quantity}`).join(', ')}</span>}
+                </span>
+              </p>
             ))}
           </div>
 
@@ -334,6 +342,7 @@ function Detail({ id }) {
                 {busy === 'invoice' ? <Spinner className="h-4 w-4" /> : <FileText className="h-4 w-4" />} Download invoice
               </button>
             )}
+            {delivered && <RefundRequest orderId={id} version={refunds?.length} onDone={load} />}
             <Link href={`/account/support?order=${order._id}`} className={OUTLINE}><Headphones className="h-4 w-4" /> Need help with this order?</Link>
             {canCancel && <button onClick={() => setCancelOpen(true)} className="h-12 rounded-xl text-sm font-bold text-red-600 hover:bg-red-50">Cancel order</button>}
           </div>
@@ -341,7 +350,10 @@ function Detail({ id }) {
       </div>
 
       <Modal open={cancelOpen} onClose={() => setCancelOpen(false)} title="Cancel this order?">
-        <p className="mb-3 text-sm text-stone-500">{order.paymentStatus === 'paid' ? 'Your payment will be refunded to the original method.' : 'This cannot be undone.'}</p>
+        <p className="mb-3 text-sm text-stone-500">{order.paymentStatus === 'paid' && order.paymentMethod === 'wallet' ? 'The amount goes back to your Shimla Wallet instantly.' : 'This cannot be undone.'}</p>
+        {order.paymentStatus === 'paid' && order.paymentMethod === 'online' && (
+          <div className="mb-4"><DestinationPicker options={['wallet', 'original']} value={refundTo} onChange={setRefundTo} /></div>
+        )}
         <select aria-label="Cancel reason" className={`${FIELD} mb-4`} value={reason} onChange={(e) => setReason(e.target.value)}>
           <option value="">Select a reason (optional)</option>
           {['Ordered by mistake', 'Delivery time too late', 'Want to change items', 'Found a better price', 'Other'].map((r) => <option key={r}>{r}</option>)}

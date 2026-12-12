@@ -30,9 +30,13 @@ const activeFilter = [{ key: 'isActive', label: 'All status', options: [{ value:
 export function Vendors() {
   return (
     <ResourcePage title="Vendors" subtitle="Sellers whose products you list. Commission is used in settlement report." endpoint="/vendors" perm="vendors" itemName="vendor" createLabel="Add vendor"
-      defaults={{ isActive: true, commissionPercent: 0 }} filters={activeFilter}
-      fields={[...party.slice(0, 5), { name: 'commissionPercent', label: 'Commission %', type: 'number', min: 0, max: 100 }, ...party.slice(5)]}
-      columns={[...partyCols, { label: 'Commission', render: (r) => `${r.commissionPercent || 0}%` }, { label: 'Status', render: (r) => <Active v={r.isActive} /> }]} />
+      defaults={{ isActive: true, commissionPercent: 0, bulkEnabled: false, bulkDiscountPercent: 0, minBulkOrder: 0 }} filters={activeFilter}
+      fields={[...party.slice(0, 5), { name: 'commissionPercent', label: 'Commission %', type: 'number', min: 0, max: 100 },
+        { name: 'bulkEnabled', label: 'Bulk ordering', type: 'switch', switchLabel: 'Can log in on website (with this mobile) and place bulk orders', full: true },
+        { name: 'bulkDiscountPercent', label: 'Bulk discount %', type: 'number', min: 0, max: 90 },
+        { name: 'minBulkOrder', label: 'Minimum bulk order', type: 'money' },
+        ...party.slice(5)]}
+      columns={[...partyCols, { label: 'Commission', render: (r) => `${r.commissionPercent || 0}%` }, { label: 'Bulk', render: (r) => (r.bulkEnabled ? `Yes · ${r.bulkDiscountPercent || 0}% off` : '—') }, { label: 'Status', render: (r) => <Active v={r.isActive} /> }]} />
   );
 }
 

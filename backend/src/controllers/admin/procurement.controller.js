@@ -10,7 +10,7 @@ import { audit, storeFilter, assertStore } from './_helpers.js';
 const own = (doc, req) => { doc.createdBy = req.user._id; };
 const PARTY = ['name', 'mobile', 'contactPerson', 'email', 'address', 'gstin', 'isActive'];
 
-const vendorBase = crud(Vendor, { fields: [...PARTY, 'commissionPercent'], search: ['name', 'mobile'], filters: ['isActive'], onCreate: own });
+const vendorBase = crud(Vendor, { fields: [...PARTY, 'commissionPercent', 'bulkEnabled', 'bulkDiscountPercent', 'minBulkOrder'], search: ['name', 'mobile'], filters: ['isActive'], onCreate: own });
 export const vendors = {
   ...vendorBase,
   products: async (req, res) => ok(res, await Product.find({ vendor: req.params.id }).lean()),

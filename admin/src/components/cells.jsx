@@ -8,7 +8,7 @@ const TONES = {
 const STATUS_TONE = {
   placed: 'amber', accepted: 'sky', processing: 'violet', ready: 'violet', out_for_delivery: 'sky', delivered: 'green', completed: 'green',
   cancelled: 'red', payment_failed: 'red', pending_payment: 'stone',
-  pending: 'amber', paid: 'green', failed: 'red', refund_initiated: 'violet', refunded: 'stone', created: 'stone',
+  pending: 'amber', paid: 'green', failed: 'red', refund_initiated: 'violet', refunded: 'stone', partially_refunded: 'violet', created: 'stone',
   requested: 'amber', approved: 'sky', rejected: 'red', initiated: 'violet',
   draft: 'stone', ordered: 'sky', partial: 'amber', received: 'green',
   open: 'amber', in_progress: 'sky', closed: 'stone', published: 'green', archived: 'stone',

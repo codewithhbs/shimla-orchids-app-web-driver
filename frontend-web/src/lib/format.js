@@ -16,3 +16,5 @@ export const STATUS_LABEL = {
   pending_payment: 'Awaiting payment', placed: 'Order placed', accepted: 'Confirmed', processing: 'Packing', ready: 'Ready to ship',
   out_for_delivery: 'Out for delivery', delivered: 'Delivered', completed: 'Completed', cancelled: 'Cancelled', payment_failed: 'Payment failed',
 };
+
+export const badgeColor = (b) => ({ 'new arrival': 'bg-blue-600', imported: 'bg-violet-600', 'best seller': 'bg-amber-600', 'limited stock': 'bg-red-600' }[b.toLowerCase()] || 'bg-green-700');

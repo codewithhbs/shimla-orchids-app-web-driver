@@ -78,12 +78,17 @@ export async function discountFor(code, { storeId, userId, lines }, session = nu
   return { coupon, discount, shares: allocate(discount, weights) };
 }
 
-export async function quote({ userId, area, items, couponCode }, session = null) {
+export async function quote({ userId, area, items, couponCode, vendor }, session = null) {
   const storeId = area.store._id;
   const lines = await priceItems(storeId, items, session);
   const good = lines.filter((l) => l.available);
   const subtotal = good.reduce((s, l) => s + l.total, 0);
-  const applied = couponCode ? await discountFor(couponCode, { storeId, userId, lines: good }, session) : { coupon: null, discount: 0, shares: [] };
+  let applied = { coupon: null, discount: 0, shares: [] };
+  if (vendor) {
+    // Bulk orders: flat vendor discount, no coupons
+    const shares = good.map((l) => Math.floor((l.total * (vendor.bulkDiscountPercent || 0)) / 100));
+    applied = { coupon: null, discount: shares.reduce((a, b) => a + b, 0), shares };
+  } else if (couponCode) applied = await discountFor(couponCode, { storeId, userId, lines: good }, session);
   for (const l of lines) l.discount = 0;
   good.forEach((l, i) => { l.discount = applied.shares[i] || 0; });
   const deliveryTaxPercent = Number(await getSetting('delivery_tax_percent', storeId)) || 0;
@@ -91,7 +96,7 @@ export async function quote({ userId, area, items, couponCode }, session = null)
   const deliveryCharge = free ? 0 : area.deliveryCharge || 0;
   // Prices include tax; this is the included part
   const tax = good.reduce((s, l) => s + includedTax(l.total - l.discount, l.taxPercent), includedTax(deliveryCharge, deliveryTaxPercent));
-  return { lines, subtotal, discount: applied.discount, coupon: applied.coupon, deliveryCharge, deliveryTaxPercent, tax, total: subtotal - applied.discount + deliveryCharge, minOrder: area.minOrder || 0 };
+  return { lines, subtotal, discount: applied.discount, coupon: applied.coupon, deliveryCharge, deliveryTaxPercent, tax, total: subtotal - applied.discount + deliveryCharge, minOrder: Math.max(area.minOrder || 0, vendor?.minBulkOrder || 0) };
 }
 
 // Reserves stock, slot and coupon. Gives the reservation back on cancel
@@ -104,7 +109,7 @@ export async function releaseOrder(order, session) {
   if (order.coupon) await Coupon.updateOne({ _id: order.coupon, used: { $gt: 0 } }, { $inc: { used: -1 } }, { session });
 }
 
-export async function placeOrder({ userId, address, addressId, items, slotId, couponCode, paymentMethod, actorId, storeCheck }) {
+export async function placeOrder({ userId, address, addressId, items, slotId, couponCode, paymentMethod, actorId, storeCheck, vendor }) {
   const area = await resolveArea(address);
   if (!area) throw new ApiError(422, 'We do not deliver to this address yet');
   const storeId = area.store._id;
@@ -115,7 +120,7 @@ export async function placeOrder({ userId, address, addressId, items, slotId, co
 
   let order;
   await mongoose.connection.transaction(async (session) => {
-    const q = await quote({ userId, area, items, couponCode }, session);
+    const q = await quote({ userId, area, items, couponCode, vendor }, session);
     const missing = q.lines.filter((l) => !l.available);
     if (missing.length) throw new ApiError(409, 'Some items are out of stock', missing.map((l) => ({ variant: l.variant, name: l.name })));
     if (q.subtotal < q.minOrder) throw new ApiError(422, `Minimum order is Rs ${q.minOrder / 100}`);
@@ -150,6 +155,7 @@ export async function placeOrder({ userId, address, addressId, items, slotId, co
     [order] = await Order.create([{
       number: `SO-${new mongoose.Types.ObjectId().toString().toUpperCase()}`,
       user: userId, store: storeId,
+      ...(vendor && { channel: 'vendor', vendor: vendor._id }),
       items: q.lines.map(({ variant, name, label, image, price, quantity, total, taxPercent, hsn, discount }) => ({ variant, name, label, image, price, quantity, total, taxPercent, hsn, discount })),
       address: addressId,
       addressSnapshot: { name: address.name, mobile: address.mobile, line1: address.line1, landmark: address.landmark, state: address.state, pincode: address.pincode, location: address.location },
@@ -165,7 +171,7 @@ export async function placeOrder({ userId, address, addressId, items, slotId, co
       await WalletTxn.create([{ user: userId, type: 'debit', reason: 'order', amount: q.total, order: order._id, balanceAfter: u.walletBalance, note: `Order ${order.number}` }], { session });
       await Payment.create([{ order: order._id, user: userId, method: 'wallet', amount: q.total, status: 'paid' }], { session });
     }
-    if (paymentMethod !== 'online' && String(actorId) === String(userId)) await Cart.deleteOne({ user: userId }, { session });
+    if (paymentMethod !== 'online' && !vendor && String(actorId) === String(userId)) await Cart.deleteOne({ user: userId }, { session });
   });
   return order;
 }
@@ -218,7 +224,7 @@ export async function markPaid(razorpayOrderId, razorpayPaymentId) {
     if (order.status === 'pending_payment') {
       order.status = 'placed';
       order.statusHistory.push({ status: 'placed', by: order.user });
-      await Cart.deleteOne({ user: order.user }, { session });
+      if (order.channel !== 'vendor') await Cart.deleteOne({ user: order.user }, { session });
       fresh = true;
     } else {
       // Money arrived after the order was closed

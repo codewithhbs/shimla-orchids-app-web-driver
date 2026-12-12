@@ -94,11 +94,18 @@ export default function OrderDetail() {
           {needsPay && <Button small title={`Pay ${rupees(o.total)} now`} loading={busy === 'pay'} onPress={pay} style={{ marginTop: 12 }} />}
         </Card>
 
-        {data.refunds?.length ? (
-          <Card onPress={() => router.push(`/order/refund/${o._id}`)}>
-            <Row><Ionicons name="return-down-back" size={20} color={colors.primary} /><Text style={[font.label, { flex: 1 }]}>Refund {data.refunds[0].status} · {rupees(data.refunds[0].amount)}</Text><Ionicons name="chevron-forward" size={18} color={colors.muted} /></Row>
+        {data.refunds?.map((r) => (
+          <Card key={r._id} onPress={() => router.push(`/order/refund/${o._id}`)}>
+            <Row>
+              <Ionicons name="return-down-back" size={20} color={colors.primary} />
+              <View style={{ flex: 1 }}>
+                <Text style={font.label}>Refund {r.status} · {rupees(r.amount)}</Text>
+                {r.items?.length ? <Text style={font.small}>{r.items.map((i) => `${i.name} × ${i.quantity}`).join(', ')}</Text> : null}
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+            </Row>
           </Card>
-        ) : null}
+        ))}
 
         <Card>
           <Text style={[font.h3, { marginBottom: 6 }]}>Items</Text>
@@ -127,6 +134,8 @@ export default function OrderDetail() {
           <Text style={font.label}>{o.addressSnapshot?.name} · {o.addressSnapshot?.mobile}</Text>
           <Text style={[font.small, { lineHeight: 18 }]}>{[o.addressSnapshot?.line1, o.addressSnapshot?.landmark, o.addressSnapshot?.state, o.addressSnapshot?.pincode].filter(Boolean).join(', ')}</Text>
         </Card>
+
+        {delivered && <Button small variant="soft" title="Request refund for an item" icon="return-down-back-outline" onPress={() => router.push(`/order/refund-request/${o._id}`)} />}
 
         {delivered && !rated && <RateOrder order={o} onDone={() => setRated(true)} />}
 

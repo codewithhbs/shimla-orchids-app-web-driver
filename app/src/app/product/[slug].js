@@ -14,7 +14,7 @@ import { useApi } from '../../hooks/useApi';
 import { useCart } from '../../store/cart';
 import { useWishlist, useIsWished } from '../../store/wishlist';
 import { storeParams, useLocation } from '../../store/location';
-import { rupees, offPercent, ago, stripHtml } from '../../lib/format';
+import { rupees, offPercent, ago, stripHtml, badgeColor } from '../../lib/format';
 import { errMsg } from '../../api/client';
 import { haptic } from '../../lib/haptics';
 import { toast } from '../../components/Toast';
@@ -132,6 +132,11 @@ export default function ProductDetail() {
             {!!p.category?.name && <View style={styles.catChip}><Text style={styles.catChipText}>{p.category.name}</Text></View>}
             {p.isOrganic && <View style={[styles.catChip, { backgroundColor: colors.primarySoft }]}><Ionicons name="leaf" size={11} color={colors.primaryDark} /><Text style={[styles.catChipText, { color: colors.primaryDark }]}>Organic</Text></View>}
           </Row>
+          {p.badges?.length > 0 && (
+            <Row gap={6} style={{ flexWrap: 'wrap', marginTop: 6 }}>
+              {p.badges.map((b) => <View key={b} style={[styles.catChip, { backgroundColor: badgeColor(b) }]}><Text style={[styles.catChipText, { color: '#fff' }]}>{b}</Text></View>)}
+            </Row>
+          )}
           <Text style={styles.name}>{p.name}</Text>
           {!!p.shortDescription && <Text style={styles.short}>{p.shortDescription}</Text>}
 
@@ -230,7 +235,7 @@ export default function ProductDetail() {
           </View>
           {p.tags?.length > 0 && (
             <Row gap={6} style={{ flexWrap: 'wrap', marginTop: 12 }}>
-              {p.tags.map((t) => <View key={t} style={styles.tag}><Text style={styles.tagText}>{cap(t)}</Text></View>)}
+              {p.tags.map((t) => <Pressable key={t} onPress={() => router.push({ pathname: '/search', params: { q: t } })} style={styles.tag}><Text style={styles.tagText}>{cap(t)}</Text></Pressable>)}
             </Row>
           )}
         </View>

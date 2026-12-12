@@ -2,12 +2,13 @@ import { Store, Category, Product, ProductVariant, Inventory, Banner, DeliverySl
 import { ok } from '../../utils/response.js';
 import { paginate } from '../../utils/pagination.js';
 import { ApiError } from '../../utils/ApiError.js';
-import { escapeRegex } from '../admin/_helpers.js';
 import { resolveArea } from '../shared/checkout.js';
 import { place } from '../shared/maps.controller.js';
+import { Order } from '../../models/index.js';
+import { searchProductIds } from '../../services/productIndex.js';
 
 // ?store= , ?pincode= , else default store
-async function pickStore(req) {
+export async function pickStore(req) {
   if (req.query.store) {
     const s = await Store.findOne({ _id: String(req.query.store), isActive: true });
     if (!s) throw new ApiError(404, 'Store not found');
@@ -45,7 +46,7 @@ async function descendants(root) {
   return ids;
 }
 
-async function withVariants(products, storeId) {
+export async function withVariants(products, storeId) {
   const variants = await ProductVariant.find({ product: { $in: products.map((p) => p._id) }, isActive: true }).lean();
   const stock = await Inventory.find({ store: storeId, variant: { $in: variants.map((v) => v._id) }, isAvailable: true }).lean();
   const byVariant = new Map(stock.map((s) => [String(s.variant), s]));
@@ -66,11 +67,26 @@ export async function products(req, res) {
   const ids = await ProductVariant.find({ _id: { $in: stocked }, isActive: true }).distinct('product');
   const query = { _id: { $in: ids }, isActive: true };
   if (req.query.category) query.category = { $in: await descendants(String(req.query.category)) };
-  if (req.query.q) query.name = new RegExp(escapeRegex(req.query.q), 'i');
   if (req.query.ids) query._id = { $in: ids.filter((x) => String(req.query.ids).split(',').includes(String(x))) };
-  const [items, total] = await Promise.all([
-    Product.find(query).sort('name').skip(skip).limit(limit).lean(), Product.countDocuments(query),
-  ]);
+
+  let items;
+  let total;
+  const q = String(req.query.q || '').trim();
+  if (q) {
+    // Smart search: keep the relevance order
+    const ranked = await searchProductIds(q);
+    const allowed = new Set((await Product.find(query).distinct('_id')).map(String));
+    const hits = ranked.filter((x) => allowed.has(x));
+    total = hits.length;
+    const pageIds = hits.slice(skip, skip + limit);
+    const rows = await Product.find({ _id: { $in: pageIds } }).lean();
+    const byId = new Map(rows.map((r) => [String(r._id), r]));
+    items = pageIds.map((x) => byId.get(x)).filter(Boolean);
+  } else {
+    [items, total] = await Promise.all([
+      Product.find(query).sort('name').skip(skip).limit(limit).lean(), Product.countDocuments(query),
+    ]);
+  }
   ok(res, await withVariants(items, store), 200, { page, limit, total, store });
 }
 
@@ -132,4 +148,43 @@ export async function slots(req, res) {
   const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
   const rows = await DeliverySlot.find({ store, isActive: true, date: { $gte: today } }).sort('date start').limit(100).lean();
   ok(res, rows.filter((s) => s.booked < s.capacity && new Date(`${s.date}T${s.end}:00+05:30`) > new Date()));
+}
+
+// Products in the given order that this store can show
+async function inStore(ids, store, limit) {
+  const variants = await ProductVariant.find({ product: { $in: ids }, isActive: true }).select('product').lean();
+  const stocked = new Set((await Inventory.find({ store, isAvailable: true, variant: { $in: variants.map((v) => v._id) } }).distinct('variant')).map(String));
+  const sellable = new Set(variants.filter((v) => stocked.has(String(v._id))).map((v) => String(v.product)));
+  const wanted = ids.map(String).filter((x) => sellable.has(x)).slice(0, limit);
+  const rows = await Product.find({ _id: { $in: wanted }, isActive: true }).lean();
+  const byId = new Map(rows.map((r) => [String(r._id), r]));
+  return withVariants(wanted.map((x) => byId.get(x)).filter(Boolean), store);
+}
+
+// Type-ahead: GET /search/suggest?q=
+export async function suggest(req, res) {
+  const q = String(req.query.q || '').trim().slice(0, 80);
+  if (q.length < 2) return ok(res, { products: [], tags: [] });
+  const store = await pickStore(req);
+  const items = await inStore((await searchProductIds(q)).slice(0, 40), store, 6);
+  const tags = [...new Set(items.flatMap((p) => p.tags || []))].slice(0, 6);
+  return ok(res, {
+    products: items.map((p) => {
+      const v = p.variants.find((x) => x.available) || p.variants[0];
+      return { _id: p._id, name: p.name, slug: p.slug, image: p.images?.[0], price: v?.price, mrp: v?.mrp, label: v?.label };
+    }),
+    tags,
+  });
+}
+
+// Products from the customer's past orders, latest first
+export async function recentlyBought(req, res) {
+  const store = await pickStore(req);
+  const orders = await Order.find({ user: req.user._id, channel: { $ne: 'vendor' }, status: { $nin: ['pending_payment', 'payment_failed', 'cancelled'] } })
+    .sort('-createdAt').limit(20).select('items.variant').lean();
+  const variantIds = orders.flatMap((o) => o.items.map((i) => String(i.variant)));
+  const variants = await ProductVariant.find({ _id: { $in: variantIds } }).select('product').lean();
+  const productOf = new Map(variants.map((v) => [String(v._id), String(v.product)]));
+  const ids = [...new Set(variantIds.map((v) => productOf.get(v)).filter(Boolean))];
+  return ok(res, await inStore(ids, store, 12));
 }

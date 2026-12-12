@@ -1,0 +1,86 @@
+// Vendor (bulk buyer) portal. Staff add the vendor in Admin > Vendors and switch "Bulk ordering" on.
+// The vendor logs in on the website with that mobile number (same OTP login as customers).
+import { z } from 'zod';
+import { Vendor, Address, Product, ProductVariant, Inventory } from '../../models/index.js';
+import { redis } from '../../config/redis.js';
+import { ok } from '../../utils/response.js';
+import { paginate } from '../../utils/pagination.js';
+import { ApiError } from '../../utils/ApiError.js';
+import { searchProductIds } from '../../services/productIndex.js';
+import { placeOrder, quote, resolveArea, announceNewOrder } from '../shared/checkout.js';
+import { withVariants } from './catalog.controller.js';
+import { startOnlinePayment } from './order.controller.js';
+
+const id = z.string().regex(/^[a-f\d]{24}$/i);
+const items = z.array(z.object({ variant: id, quantity: z.number().int().min(1).max(10000) })).min(1).max(200);
+export const schemas = {
+  quote: z.object({ address: id, items }),
+  order: z.object({ address: id, items, slot: id.optional(), paymentMethod: z.enum(['cod', 'online', 'wallet']) }),
+};
+
+export async function onlyVendor(req, res, next) {
+  const vendor = await Vendor.findOne({ mobile: req.user.mobile, isActive: true, bulkEnabled: true }).lean();
+  if (!vendor) throw new ApiError(403, 'This number is not approved for bulk orders. Contact us to become a vendor.');
+  req.vendor = vendor;
+  next();
+}
+
+async function areaFor(req, addressId) {
+  const address = await Address.findOne({ _id: addressId, user: req.user._id });
+  if (!address) throw new ApiError(404, 'Address not found');
+  const area = await resolveArea(address);
+  if (!area) throw new ApiError(422, 'We do not deliver to this address yet');
+  return { address, area };
+}
+
+export function me(req, res) {
+  const { name, bulkDiscountPercent = 0, minBulkOrder = 0 } = req.vendor;
+  ok(res, { name, bulkDiscountPercent, minBulkOrder });
+}
+
+export async function catalog(req, res) {
+  if (!/^[a-f\d]{24}$/i.test(String(req.query.address || ''))) throw new ApiError(422, 'Choose a delivery address');
+  const { area } = await areaFor(req, String(req.query.address));
+  const store = area.store._id;
+  const { page, limit, skip } = paginate(req.query);
+  const stocked = await Inventory.find({ store, isAvailable: true }).distinct('variant');
+  const productIds = await ProductVariant.find({ _id: { $in: stocked }, isActive: true }).distinct('product');
+  const query = { _id: { $in: productIds }, isActive: true };
+  const q = String(req.query.q || '').trim();
+  let rows;
+  let total;
+  if (q) {
+    const allowed = new Set((await Product.find(query).distinct('_id')).map(String));
+    const hits = (await searchProductIds(q)).filter((x) => allowed.has(x));
+    total = hits.length;
+    const found = await Product.find({ _id: { $in: hits.slice(skip, skip + limit) } }).lean();
+    const byId = new Map(found.map((p) => [String(p._id), p]));
+    rows = hits.slice(skip, skip + limit).map((x) => byId.get(x)).filter(Boolean);
+  } else {
+    [rows, total] = await Promise.all([Product.find(query).sort('name').skip(skip).limit(limit).lean(), Product.countDocuments(query)]);
+  }
+  ok(res, await withVariants(rows, store), 200, { page, limit, total });
+}
+
+export async function bulkQuote(req, res) {
+  const { area } = await areaFor(req, req.valid.body.address);
+  const { coupon, ...result } = await quote({ userId: req.user._id, area, items: req.valid.body.items, vendor: req.vendor });
+  ok(res, { ...result, store: area.store._id });
+}
+
+export async function createOrder(req, res) {
+  const { address: addressId, items: wanted, slot, paymentMethod } = req.valid.body;
+  const { address } = await areaFor(req, addressId);
+  const lock = `checkout:${req.user.id}`;
+  if (!(await redis.set(lock, 1, 'EX', 30, 'NX'))) throw new ApiError(429, 'Order is already being placed');
+  try {
+    const order = await placeOrder({ userId: req.user._id, actorId: req.user._id, address: address.toObject(), addressId, items: wanted, slotId: slot, paymentMethod, vendor: req.vendor });
+    if (paymentMethod !== 'online') {
+      await announceNewOrder(order);
+      return ok(res, { order }, 201);
+    }
+    return ok(res, { order, payment: await startOnlinePayment(req, order) }, 201);
+  } finally {
+    await redis.del(lock);
+  }
+}

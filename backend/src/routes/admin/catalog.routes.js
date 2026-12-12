@@ -14,6 +14,7 @@ const global = { guard: [globalOnly] };
 
 router.get('/categories/tree', can('catalog.read'), categories.tree);
 router.use('/categories', resource('catalog', categories));
+router.get('/products/tags', can('catalog.read'), products.tags);
 router.use('/products', resource('catalog', products));
 router.use('/variants', resource('catalog', variants));
 

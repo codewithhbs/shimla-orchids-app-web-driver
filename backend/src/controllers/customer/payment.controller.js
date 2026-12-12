@@ -1,9 +1,10 @@
 import crypto from 'node:crypto';
 import { z } from 'zod';
-import { Payment, Refund, Order } from '../../models/index.js';
+import { Payment, Refund } from '../../models/index.js';
 import { ok } from '../../utils/response.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { markPaid } from '../shared/checkout.js';
+import { syncPaymentStatus } from '../shared/refunds.js';
 import { getIntegration } from '../../services/integrations.js';
 
 export const verifySchema = z.object({ razorpay_order_id: z.string(), razorpay_payment_id: z.string(), razorpay_signature: z.string() });
@@ -33,7 +34,7 @@ export async function webhook(req, res) {
   }
   if (event === 'refund.processed') {
     const refund = await Refund.findOneAndUpdate({ gatewayRefundId: payload.refund.entity.id }, { status: 'refunded' });
-    if (refund) await Order.updateOne({ _id: refund.order }, { paymentStatus: 'refunded' });
+    if (refund) await syncPaymentStatus(refund.order);
   }
   ok(res, { received: true });
 }

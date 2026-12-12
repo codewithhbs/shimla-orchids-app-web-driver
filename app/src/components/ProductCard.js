@@ -13,7 +13,7 @@ import { StyleSheet, Text, View, Pressable } from 'react-native';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { rupees, offPercent } from '../lib/format';
+import { rupees, offPercent, badgeColor } from '../lib/format';
 import { useCart, useQty } from '../store/cart';
 import { useWishlist, useIsWished } from '../store/wishlist';
 import { openWeightSheet } from './WeightSheet';
@@ -155,6 +155,20 @@ function Eta({ style }) {
   );
 }
 
+// Admin-set labels: New Arrival, Imported …
+function Badges({ badges, max = 1, style }) {
+  if (!badges?.length) return null;
+  return (
+    <View style={[styles.badgeRow, style]} pointerEvents="none">
+      {badges.slice(0, max).map((b) => (
+        <View key={b} style={[styles.badge, { backgroundColor: badgeColor(b) }]}>
+          <Text style={styles.badgeText} numberOfLines={1}>{b}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 // ---- grid card ---------------------------------------------------------------------------
 export const ProductCard = memo(({ product, width, compact }) => {
   const v = firstVariant(product);
@@ -178,6 +192,7 @@ export const ProductCard = memo(({ product, width, compact }) => {
         <DiscountTag percent={off} />
         <Heart id={product._id} />
         {!oos && <Eta style={styles.etaPos} />}
+        <Badges badges={product.badges} style={styles.badgePos} />
       </View>
 
       <View style={[styles.body, compact && styles.bodyCompact]}>
@@ -226,6 +241,7 @@ export const ProductRow = memo(({ product }) => {
             <Text style={styles.weightText}>{v.label}</Text>
           </View>
         )}
+        <Badges badges={product.badges} max={2} />
         <View style={styles.rowPrice}>
           <Text style={styles.price}>{v ? rupees(v.price) : '—'}</Text>
           {saved > 0 && <Text style={styles.mrp}>{rupees(v.mrp)}</Text>}
@@ -275,6 +291,10 @@ const styles = StyleSheet.create({
     borderColor: Z.chipLine,
   },
   weightText: { fontSize: 11.5, color: Z.sub, fontWeight: '600' },
+  badgeRow: { flexDirection: 'row', gap: 4 },
+  badgePos: { position: 'absolute', right: 6, bottom: 6, maxWidth: '55%' },
+  badge: { flexShrink: 1, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 5 },
+  badgeText: { color: '#fff', fontSize: 9.5, fontWeight: '800' },
 
   priceRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 4 },
   priceLeft: { flexDirection: 'row', alignItems: 'baseline', gap: 5, flexShrink: 1 },

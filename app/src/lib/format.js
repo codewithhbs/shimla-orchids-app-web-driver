@@ -47,3 +47,5 @@ export function decodePolyline(str) {
   }
   return out;
 }
+
+export const badgeColor = (b) => ({ 'new arrival': '#2563EB', imported: '#7C3AED', 'best seller': '#D97706', 'limited stock': '#DC2626' }[b.toLowerCase()] || '#15803D');

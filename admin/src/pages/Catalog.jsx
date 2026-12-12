@@ -10,6 +10,8 @@ import { useFetch } from '../lib/hooks.js';
 import { get, post, patch, del, errMsg } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { UNITS } from '../lib/labels.js';
+import ProductBadges from '../components/ProductBadges.jsx';
+import ProductTags from '../components/ProductTags.jsx';
 
 const categoryFields = [
   { name: 'name', label: 'Name', required: true },
@@ -51,7 +53,8 @@ const productFields = [
   { name: 'vendor', label: 'Vendor', type: 'ref', endpoint: '/vendors', placeholder: 'No vendor' },
   { name: 'shortDescription', label: 'Short description', placeholder: 'Crisp, sweet hand-picked Shimla apples', full: true },
   { name: 'description', label: 'Description', type: 'textarea', rows: 4, full: true },
-  { name: 'tags', label: 'Tags (comma separated)', placeholder: 'seasonal, organic, shimla, winter', full: true },
+  { name: 'badges', label: 'Badges (shown on the product card, max 3)', type: 'custom', full: true, render: ({ value, onChange }) => <ProductBadges value={value} onChange={onChange} /> },
+  { name: 'tags', label: 'Search tags (extra words that find this product)', type: 'custom', full: true, render: ({ value, onChange, form }) => <ProductTags value={value} onChange={onChange} name={form?.name} /> },
 
   // Fresh produce metadata
   { name: 'origin', label: 'Origin', placeholder: 'Shimla, HP' },
@@ -95,6 +98,7 @@ const productBody = (f) => ({
   shortDescription: f.shortDescription || '',
   description: f.description || '',
   tags: parseTags(f.tags),
+  badges: f.badges || [],
   origin: f.origin || '',
   shelfLife: f.shelfLife || '',
   storageTip: f.storageTip || '',
@@ -133,6 +137,7 @@ export function Products() {
         maxOrderQty: 0,
         taxPercent: 0,
         tags: '',
+        badges: [],
         images: [],
         attributes: {},
       }}

@@ -2,6 +2,7 @@ import { Category, Product, ProductVariant } from '../../models/index.js';
 import { ok } from '../../utils/response.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { crud } from './_crud.js';
+import { SYNONYMS, normalize } from '../../services/search.js';
 
 const categoryBase = crud(Category, {
   fields: ['name', 'parent', 'image', 'sortOrder', 'isActive', 'seo'],
@@ -51,6 +52,7 @@ const productBase = crud(Product, {
     'description',
     'images',
     'tags',
+    'badges',
     'origin',
     'shelfLife',
     'storageTip',
@@ -76,6 +78,14 @@ const productBase = crud(Product, {
 
 export const products = {
   ...productBase,
+  // Tag suggestions: tags already in use + Hindi / Hinglish names for the product
+  tags: async (req, res) => {
+    const used = await Product.distinct('tags');
+    const name = normalize(req.query.name || '');
+    const words = name.split(' ');
+    const names = SYNONYMS.filter((g) => g.some((t) => (t.includes(' ') ? name.includes(t) : words.includes(t)))).flat();
+    ok(res, { used: used.filter(Boolean).sort(), names: names.map((t) => t.toLowerCase()) });
+  },
   get: async (req, res) => {
     const product = await Product.findById(req.params.id)
       .populate('category subCategory vendor')

@@ -16,6 +16,12 @@ const schema = new mongoose.Schema({
   images: [String],
   tags: [{ type: String, trim: true, lowercase: true }], // e.g. ['seasonal', 'organic', 'shimla']
 
+  // Labels shown on the product card: 'New Arrival', 'Imported' …
+  badges: {
+    type: [{ type: String, trim: true, maxlength: 24 }],
+    validate: [(v) => v.length <= 3, 'Maximum 3 badges'],
+  },
+
   // Fresh produce metadata
   origin: { type: String, trim: true },      // e.g. "Shimla, HP"
   shelfLife: { type: String, trim: true },   // e.g. "4-5 days"

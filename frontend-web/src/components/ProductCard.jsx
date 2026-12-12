@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Plus, Minus, ChevronDown, Check, Loader2 } from 'lucide-react';
 import { useApp } from '@/context/Providers';
-import { rupees, off, img } from '@/lib/format';
+import { rupees, off, img, badgeColor } from '@/lib/format';
 
 const canAnimate = (el) =>
   !!el?.animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -191,6 +191,12 @@ export default function ProductCard({ p }) {
             <div className="flex h-full items-center justify-center text-5xl">🍏</div>
           )}
         </Link>
+
+        {p.badges?.length > 0 && (
+          <div className="pointer-events-none absolute left-1.5 top-1.5 flex max-w-[65%] flex-col items-start gap-1">
+            {p.badges.slice(0, 2).map((b) => <span key={b} className={`max-w-full truncate rounded-md px-1.5 py-0.5 text-[10px] font-bold text-white shadow ${badgeColor(b)}`}>{b}</span>)}
+          </div>
+        )}
 
         {v?.available > 0 && v.available <= 5 && (
           <span className="pointer-events-none absolute right-1.5 top-1.5 animate-pulse rounded-md bg-orange-100 px-1.5 py-0.5 text-[10px] font-bold text-orange-700">

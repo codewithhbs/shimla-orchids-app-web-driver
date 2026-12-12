@@ -37,9 +37,14 @@ export async function vendorSettlement(req, res) {
   const mine = new Set(variants.map(String));
   const orders = await Order.find({ status: { $in: ['delivered', 'completed'] }, 'items.variant': { $in: variants }, ...dateRange(req.query) }).lean();
   const refunds = await Refund.find({ order: { $in: orders.map((o) => o._id) }, status: { $in: ['initiated', 'refunded'] } }).lean();
+  // Item refunds are charged to the vendor of that item; amount-only refunds are shared by value
   const refunded = new Map();
-  for (const r of refunds) refunded.set(String(r.order), (refunded.get(String(r.order)) || 0) + r.amount);
-
+  const itemRefunds = new Map();
+  for (const r of refunds) {
+    const key = String(r.order);
+    if (!r.items?.length) refunded.set(key, (refunded.get(key) || 0) + r.amount);
+    else for (const i of r.items) itemRefunds.set(`${key}:${i.variant}`, (itemRefunds.get(`${key}:${i.variant}`) || 0) + i.amount);
+  }
   const totals = { orders: orders.length, quantity: 0, sales: 0, couponDiscount: 0, refunds: 0 };
   for (const order of orders) {
     const discounts = itemDiscounts(order);
@@ -52,6 +57,7 @@ export async function vendorSettlement(req, res) {
       gross += item.total;
       discount += discounts[n];
       paid += item.total - discounts[n];
+      totals.refunds += itemRefunds.get(`${order._id}:${item.variant}`) || 0;
     });
     const borne = bearer === 'vendor' ? discount : 0;
     // Refund is order level, so the vendor takes a proportional share

@@ -1,18 +1,20 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import {
-  MapPin, ChevronDown, ChevronRight, Search, ShoppingBag, User, Bell, Menu, X, Phone, LogOut,
-  Package, Home, LayoutGrid, Bike, Mail, Leaf, Apple, Carrot, Newspaper, CircleHelp, Zap,
+  MapPin, ChevronDown, ChevronRight, ShoppingBag, User, Bell, Menu, X, Phone, LogOut,
+  Package, Home, LayoutGrid, Bike, Mail, Leaf, Apple, Carrot, Newspaper, CircleHelp, Zap, Wallet, Store,
 } from 'lucide-react';
 import { useApp } from '@/context/Providers';
 import { rupees, telHref } from '@/lib/format';
 import Logo from './Logo';
+import SearchBox from './SearchBox';
 
 const ACCOUNT_LINKS = [
   ['/account', 'My profile', User],
   ['/orders', 'My orders', Package],
+  ['/account/wallet', 'My wallet', Wallet],
   ['/account/addresses', 'Addresses', MapPin],
   ['/account/notifications', 'Notifications', Bell],
   ['/account/support', 'Help & support', Phone],
@@ -30,39 +32,6 @@ function Count({ value, className = '' }) {
     <span className={`absolute flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-apple px-1 text-[10px] font-bold leading-none text-white ring-2 ring-white ${className}`}>
       {value > 9 ? '9+' : value}
     </span>
-  );
-}
-
-function SearchBox({ className = '', onDone }) {
-  const router = useRouter();
-  const [q, setQ] = useState('');
-
-  const submit = (e) => {
-    e.preventDefault();
-    router.push(`/products?q=${encodeURIComponent(q.trim())}`);
-    onDone?.();
-  };
-
-  return (
-    <form role="search" onSubmit={submit} className={`group flex h-11 min-w-0 items-center rounded-full border border-brand-700/15 bg-brand-50/60 pl-4 pr-1 transition focus-within:border-brand-600 focus-within:bg-white focus-within:ring-4 focus-within:ring-brand-100 lg:h-12 ${className}`}>
-      <Search className="h-[18px] w-[18px] shrink-0 text-brand-700" />
-      <input
-        value={q}
-        onChange={(e) => setQ(e.target.value)}
-        aria-label="Search products"
-        placeholder="Search apples, mangoes, tomatoes…"
-        className="h-full w-full min-w-0 bg-transparent px-3 text-sm text-stone-800 outline-none placeholder:text-stone-400"
-      />
-      {q && (
-        <button type="button" onClick={() => setQ('')} aria-label="Clear search" className="rounded-full p-1.5 text-stone-400 hover:text-stone-700">
-          <X className="h-4 w-4" />
-        </button>
-      )}
-      <button type="submit" aria-label="Search" className="flex h-9 shrink-0 items-center rounded-full bg-brand-700 px-3 text-sm font-semibold text-white transition hover:bg-brand-800 lg:h-10 lg:px-5">
-        <Search className="h-4 w-4 lg:hidden" />
-        <span className="hidden lg:inline">Search</span>
-      </button>
-    </form>
   );
 }
 
@@ -109,6 +78,7 @@ export default function Header({ categories = [] }) {
     ...categories.slice(0, 5).map((c) => ({ href: `/products?category=${encodeURIComponent(c.slug)}`, label: c.name, icon: categoryIcon(c.name) })),
     // { href: '/blog', label: 'Blog', icon: Newspaper },
     // { href: '/delivery-partner', label: 'Become a partner', icon: Bike },
+    { href: '/vendor', label: 'Bulk orders', icon: Store },
     { href: '/contact', label: 'Contact', icon: Mail },
   ];
 

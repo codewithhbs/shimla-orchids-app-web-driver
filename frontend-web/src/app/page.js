@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { ArrowRight, Bike, ShieldCheck, Truck, Leaf } from 'lucide-react';
 import { getSite, sget, seoFor } from '@/lib/server';
 import StoreProducts from '@/components/StoreProducts';
+import RecentlyBought from '@/components/RecentlyBought';
 import HeroSlider from '@/components/HeroSlider';
 import { Stats, Features, Testimonials, SectionHead, CategoryGrid, Banners } from '@/components/Sections';
 import { AppBadges } from '@/components/Footer';
@@ -71,6 +72,8 @@ export default async function Home() {
           <CategoryGrid categories={cats} />
         </section>
       )}
+
+      <RecentlyBought />
 
       <section className="container-x pt-6 sm:pt-8">
         <SectionHead title="Fresh picks for you" sub="Handpicked today from our orchards & farms" href="/products" />

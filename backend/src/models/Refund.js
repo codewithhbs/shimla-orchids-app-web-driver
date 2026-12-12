@@ -7,6 +7,10 @@ const schema = new mongoose.Schema({
   user: ref('User', true),
   amount: { ...money, required: true },
   reason: String,
+  // Empty = whole-order / custom amount refund
+  items: [{ _id: false, variant: ref('ProductVariant', true), name: String, label: String, quantity: { type: Number, required: true, min: 1 }, amount: money }],
+  destination: { type: String, enum: ['original', 'wallet'], default: 'original' },
+  requestedBy: ref('User'),
   status: { type: String, enum: ['requested', 'approved', 'rejected', 'initiated', 'refunded'], default: 'requested' },
   gatewayRefundId: String,
   handledBy: ref('User'),

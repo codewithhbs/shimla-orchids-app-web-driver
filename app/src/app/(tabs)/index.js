@@ -22,6 +22,7 @@ import { CartBar } from "../../components/CartBar";
 import { HomeHeader, CompactBar } from "../../components/HomeHeader";
 import { useApi } from "../../hooks/useApi";
 import { useLocation, storeParams } from "../../store/location";
+import { useAuth } from "../../store/auth";
 import { colors, font } from "../../theme";
 import { errMsg } from "../../api/client";
 
@@ -153,6 +154,8 @@ export default function Home() {
     "/products",
     useMemo(() => ({ ...params, limit: CATALOG_LIMIT }), [params]),
   );
+  const user = useAuth((s) => s.user);
+  const bought = useApi(user ? "/me/recently-bought" : null, params);
   const [slide, setSlide] = useState(0); // hero slider dots
   const [promoSlide, setPromoSlide] = useState(0); // promo slider dots (separate)
   const scrollY = useSharedValue(0);
@@ -162,7 +165,8 @@ export default function Home() {
   const refresh = useCallback(() => {
     home.refresh();
     catalog.refresh();
-  }, [home, catalog]);
+    if (user) bought.refresh();
+  }, [home, catalog, bought, user]);
 
   const cats = (home.data?.categories || []).slice(0, 8);
   const heroBanners = useMemo(
@@ -217,6 +221,14 @@ export default function Home() {
           </View>
         )}
       </View>
+
+      {user && (
+        <ProductShelf
+          title="Recently bought"
+          data={bought.data || []}
+          onViewAll={() => router.push("/(tabs)/orders")}
+        />
+      )}
 
       <View style={{ paddingHorizontal: 16, marginTop: 24 }}>
         <SectionTitle

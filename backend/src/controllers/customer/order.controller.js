@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 import { z } from 'zod';
-import { Order, Cart, Address, Delivery, Payment, Refund, Review, ProductVariant, User, WalletTxn } from '../../models/index.js';
+import { Order, Cart, Address, Delivery, Payment, Refund, Review, ProductVariant, User } from '../../models/index.js';
 import { razorpay, getIntegration } from '../../services/integrations.js';
 import { redis } from '../../config/redis.js';
 import { logger } from '../../config/logger.js';
@@ -10,12 +10,19 @@ import { ApiError } from '../../utils/ApiError.js';
 import { emit, notify } from '../admin/_helpers.js';
 import { getDeliveryOtp } from '../shared/otp.js';
 import { invoiceUrl } from '../shared/invoice.js';
+import { requestRefund, refundOnCancel, refundWindow, canRefundOriginal } from '../shared/refunds.js';
+import { refundLines, refundedQty, refundedAmount } from '../../utils/refundMath.js';
 import { placeOrder, announceNewOrder, releaseOrder, failUnpaid, scheduleExpiry } from '../shared/checkout.js';
 
 const id = z.string().regex(/^[a-f\d]{24}$/i);
 export const schemas = {
   create: z.object({ address: id, slot: id.optional(), coupon: z.string().max(30).optional(), paymentMethod: z.enum(['cod', 'online', 'wallet']) }),
-  cancel: z.object({ reason: z.string().max(300).optional() }),
+  cancel: z.object({ reason: z.string().max(300).optional(), refundTo: z.enum(['original', 'wallet']).default('original') }),
+  refund: z.object({
+    items: z.array(z.object({ variant: id, quantity: z.number().int().min(1) })).min(1).max(100),
+    reason: z.string().trim().min(3).max(300),
+    refundTo: z.enum(['original', 'wallet']),
+  }),
   review: z.object({ product: id.optional(), rating: z.number().int().min(1).max(5), comment: z.string().max(1000).optional() }),
 };
 
@@ -43,19 +50,24 @@ export async function create(req, res) {
       await announceNewOrder(order);
       return ok(res, { order }, 201);
     }
-    await scheduleExpiry(order);
-    try {
-      const rzp = await getIntegration('razorpay');
-      const rp = await (await razorpay()).orders.create({ amount: order.total, currency: 'INR', receipt: order.id });
-      await Payment.create({ order: order._id, user: req.user._id, method: 'online', amount: order.total, razorpayOrderId: rp.id });
-      return ok(res, { order, payment: { key: rzp.keyId, name: rzp.businessName, color: rzp.themeColor, razorpayOrderId: rp.id, amount: order.total, currency: 'INR' } }, 201);
-    } catch (err) {
-      logger.error({ err }, 'Razorpay order failed');
-      await failUnpaid(order._id, 'payment_failed', { notify: false });
-      throw new ApiError(502, 'Could not start payment');
-    }
+    return ok(res, { order, payment: await startOnlinePayment(req, order) }, 201);
   } finally {
     await redis.del(lock);
+  }
+}
+
+// Razorpay order for a freshly placed online order; releases stock if it cannot be created
+export async function startOnlinePayment(req, order) {
+  await scheduleExpiry(order);
+  try {
+    const rzp = await getIntegration('razorpay');
+    const rp = await (await razorpay()).orders.create({ amount: order.total, currency: 'INR', receipt: order.id });
+    await Payment.create({ order: order._id, user: req.user._id, method: 'online', amount: order.total, razorpayOrderId: rp.id });
+    return { key: rzp.keyId, name: rzp.businessName, color: rzp.themeColor, razorpayOrderId: rp.id, amount: order.total, currency: 'INR' };
+  } catch (err) {
+    logger.error({ err }, 'Razorpay order failed');
+    await failUnpaid(order._id, 'payment_failed', { notify: false });
+    throw new ApiError(502, 'Could not start payment');
   }
 }
 
@@ -84,7 +96,7 @@ export async function list(req, res) {
 
 export async function get(req, res) {
   const order = await find(req);
-  const refunds = await Refund.find({ order: order._id }).select('amount status createdAt').lean();
+  const refunds = await Refund.find({ order: order._id }).select('amount status createdAt items destination reason').sort('-createdAt').lean();
   ok(res, { order, refunds });
 }
 
@@ -113,16 +125,10 @@ export async function cancel(req, res) {
     if (!['pending_payment', 'placed', 'accepted'].includes(order.status)) throw new ApiError(409, 'Order can no longer be cancelled');
     await releaseOrder(order, session);
     await Delivery.updateOne({ order: order._id }, { status: 'failed' }, { session });
-    if (order.paymentMethod === 'wallet' && order.paymentStatus === 'paid') {
-      // Wallet orders are refunded instantly back to the wallet
-      const u = await User.findByIdAndUpdate(order.user, { $inc: { walletBalance: order.total } }, { returnDocument: 'after', session });
-      await WalletTxn.create([{ user: order.user, type: 'credit', reason: 'refund', amount: order.total, order: order._id, balanceAfter: u.walletBalance, note: `Refund for ${order.number}` }], { session });
-      await Refund.create([{ order: order._id, user: order.user, amount: order.total, reason: req.valid.body.reason || 'Cancelled by customer', status: 'refunded' }], { session });
-      order.paymentStatus = 'refunded';
-    }
-    if (order.paymentMethod === 'online' && order.paymentStatus === 'paid') {
-      const payment = await Payment.findOne({ order: order._id, status: 'paid' }).session(session);
-      if (payment) await Refund.create([{ order: order._id, payment: payment._id, user: order.user, amount: payment.amount, reason: req.valid.body.reason || 'Cancelled by customer' }], { session });
+    if (order.paymentStatus !== 'pending' && order.paymentStatus !== 'failed') {
+      // Wallet orders always go back to the wallet; online orders go where the customer picks
+      const destination = order.paymentMethod === 'wallet' ? 'wallet' : req.valid.body.refundTo;
+      await refundOnCancel({ order, reason: req.valid.body.reason || 'Cancelled by customer', destination, session });
     }
     order.status = 'cancelled';
     order.statusHistory.push({ status: 'cancelled', by: req.user._id, note: req.valid.body.reason });
@@ -150,3 +156,32 @@ export async function review(req, res) {
 }
 
 export const invoice = async (req, res) => ok(res, { url: await invoiceUrl(await find(req)) });
+
+// What can still be refunded, and where the money can go
+export async function refundOptions(req, res) {
+  const order = await find(req);
+  const [refunds, payment, window] = await Promise.all([
+    Refund.find({ order: order._id }).lean(), Payment.findOne({ order: order._id, status: 'paid' }).lean(), refundWindow(order),
+  ]);
+  const done = refundedQty(refunds);
+  const left = payment ? payment.amount - refundedAmount(refunds) : 0;
+  const items = order.items.map((i) => {
+    const remaining = i.quantity - (done.get(String(i.variant)) || 0);
+    // amounts[n-1] = money back for n units
+    const amounts = Array.from({ length: Math.max(remaining, 0) }, (_, k) => Math.min(refundLines(order, refunds, [{ variant: i.variant, quantity: k + 1 }])[0].amount, left));
+    return { variant: i.variant, name: i.name, label: i.label, image: i.image, quantity: i.quantity, remaining, amounts };
+  });
+  ok(res, {
+    eligible: ['delivered', 'completed'].includes(order.status) && window.open && left > 0 && items.some((i) => i.remaining > 0),
+    until: window.until, maxAmount: left, items,
+    destinations: canRefundOriginal(payment) ? ['original', 'wallet'] : ['wallet'],
+  });
+}
+
+export async function refund(req, res) {
+  const { items, reason, refundTo } = req.valid.body;
+  const created = await requestRefund({ orderId: (await find(req)).id, userId: req.user._id, items, reason, destination: refundTo, requestedBy: req.user._id, checkWindow: true });
+  const staff = await User.find({ type: 'staff', isActive: true, stores: { $size: 0 } }).distinct('_id');
+  await notify(staff, 'admin', 'Refund requested', `Rs ${created.amount / 100}`, created.order);
+  ok(res, created, 201);
+}

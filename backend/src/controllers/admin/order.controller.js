@@ -19,6 +19,7 @@ import {
   releaseOrder,
 } from "../shared/checkout.js";
 import { completeDelivery, queueInvoice } from "../shared/fulfil.js";
+import { refundOnCancel } from "../shared/refunds.js";
 import { createDeliveryOtp, clearDeliveryOtp } from "../shared/otp.js";
 import {
   audit,
@@ -71,7 +72,7 @@ async function find(req, session) {
 export async function list(req, res) {
   const { page, limit, skip } = paginate(req.query);
   const query = { ...storeFilter(req), ...dateRange(req.query) };
-  for (const f of ["status", "paymentStatus", "paymentMethod", "user"])
+  for (const f of ["status", "paymentStatus", "paymentMethod", "user", "channel"])
     if (req.query[f]) query[f] = String(req.query[f]);
   if (req.query.q) query.number = new RegExp(escapeRegex(req.query.q), "i");
   if (req.query.unseen === "true")
@@ -136,31 +137,9 @@ export async function setStatus(req, res) {
     if (status === "cancelled") {
       await releaseOrder(order, session);
       if (delivery) delivery.status = "failed";
-      if (order.paymentMethod === "online" && order.paymentStatus === "paid") {
-        const payment = await Payment.findOne({
-          order: order._id,
-          status: "paid",
-        }).session(session);
-        if (
-          payment &&
-          !(await Refund.exists({
-            order: order._id,
-            status: { $ne: "rejected" },
-          }).session(session))
-        ) {
-          await Refund.create(
-            [
-              {
-                order: order._id,
-                payment: payment._id,
-                user: order.user,
-                amount: payment.amount,
-                reason: note || "Order cancelled",
-              },
-            ],
-            { session },
-          );
-        }
+      if (!["pending", "failed"].includes(order.paymentStatus)) {
+        // Online: request goes to Refunds for Razorpay. Wallet: credited back now
+        await refundOnCancel({ order, reason: note || "Order cancelled", destination: order.paymentMethod === "online" ? "original" : "wallet", session });
       }
     }
     if (status !== "delivered") {

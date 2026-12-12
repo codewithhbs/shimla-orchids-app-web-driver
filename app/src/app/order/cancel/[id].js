@@ -6,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSWRConfig } from 'swr';
 import { Screen, Header, Footer } from '../../../components/Screen';
 import { Button, Radio, Card } from '../../../components/ui';
+import { DestinationPicker } from '../../../components/DestinationPicker';
 import { useApi } from '../../../hooks/useApi';
 import { post, errMsg } from '../../../api/client';
 import { haptic } from '../../../lib/haptics';
@@ -21,15 +22,17 @@ export default function Cancel() {
   const [reason, setReason] = useState('');
   const [other, setOther] = useState('');
   const [busy, setBusy] = useState(false);
+  const [refundTo, setRefundTo] = useState('wallet');
   const o = data?.order;
   const note = !o ? '' : o.paymentStatus !== 'paid' ? 'No payment was taken for this order.'
     : o.paymentMethod === 'wallet' ? 'The amount will be refunded to your Shimla Wallet instantly.'
-      : 'Your refund will be processed to the original payment method in 5–7 working days.';
+      : '';
+  const chooseRefund = o?.paymentStatus === 'paid' && o?.paymentMethod === 'online';
 
   const submit = async () => {
     setBusy(true);
     try {
-      await post(`/orders/${id}/cancel`, { reason: reason === 'Other' ? other.trim() || 'Other' : reason });
+      await post(`/orders/${id}/cancel`, { reason: reason === 'Other' ? other.trim() || 'Other' : reason, refundTo });
       haptic.success();
       mutate((k) => String(Array.isArray(k) ? k[0] : k).includes('/orders'));
       toast('Order cancelled', 'success');
@@ -48,6 +51,7 @@ export default function Cancel() {
           </Pressable>
         ))}
         {reason === 'Other' && <TextInput value={other} onChangeText={setOther} placeholder="Tell us more" placeholderTextColor={colors.faint} multiline maxLength={300} style={styles.input} />}
+        {chooseRefund && <DestinationPicker options={['wallet', 'original']} value={refundTo} onChange={setRefundTo} />}
         {note ? <Card style={styles.note}><Ionicons name="information-circle" size={20} color={colors.blue} /><Text style={[font.small, { flex: 1, color: colors.text }]}>{note}</Text></Card> : null}
       </ScrollView>
       <Footer><Button title="Cancel Order" variant="danger" disabled={!reason} loading={busy} onPress={submit} /></Footer>

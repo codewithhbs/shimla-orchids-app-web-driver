@@ -15,7 +15,7 @@ const TABS = [
   ['all', 'All', {}],
   ['delivered', 'Delivered', { status: 'delivered,completed' }],
   ['cancelled', 'Cancelled', { status: 'cancelled,payment_failed' }],
-  ['refunded', 'Refunded', { paymentStatus: 'refunded,refund_initiated' }],
+  ['refunded', 'Refunded', { paymentStatus: 'refunded,refund_initiated,partially_refunded' }],
 ];
 
 export default function Orders() {

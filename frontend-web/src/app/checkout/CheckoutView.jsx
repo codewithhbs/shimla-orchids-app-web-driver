@@ -48,6 +48,7 @@ export default function CheckoutView() {
   const [quoting, setQuoting] = useState(false);
   const [method, setMethod] = useState('online');
   const [placing, setPlacing] = useState(false);
+  const [balance, setBalance] = useState(0);
   const quoteSeq = useRef(0);
   const payOnline = site?.razorpayEnabled !== false;
 
@@ -60,6 +61,7 @@ export default function CheckoutView() {
     setAddress((cur) => pick || (list.some((a) => a._id === cur) ? cur : (list.find((a) => a.isDefault) || list[0])?._id || ''));
   }, []);
   useEffect(() => { if (user) loadAddresses(); }, [user, loadAddresses]);
+  useEffect(() => { if (user) get('/wallet', { limit: 1 }).then((w) => setBalance(w?.balance || 0)).catch(() => {}); }, [user]);
 
   const runQuote = useCallback(async (code) => {
     if (!address) return;
@@ -115,6 +117,7 @@ export default function CheckoutView() {
   };
 
   const place = async () => {
+    if (method === 'wallet' && balance < (quote?.total || 0)) return toast.error('Wallet balance is not enough');
     if (!address) return toast.error('Select a delivery address');
     if (slots.length && !slot) return toast.error('Choose a delivery slot');
     setPlacing(true);
@@ -207,6 +210,7 @@ export default function CheckoutView() {
             <div className="space-y-2">
               {[
                 payOnline && ['online', CreditCard, 'Pay online', 'UPI, cards, netbanking, wallets'],
+                balance > 0 && balance >= (quote?.total || 0) && ['wallet', Wallet, 'Shimla Wallet', `Balance ${rupees(balance)}`],
                 ['cod', Banknote, 'Cash on delivery', 'Pay cash or UPI at your door'],
               ].filter(Boolean).map(([key, I, title, sub]) => (
                 <button key={key} onClick={() => setMethod(key)} aria-pressed={method === key} className={`${option(method === key)} flex w-full items-center gap-3 p-3`}>
