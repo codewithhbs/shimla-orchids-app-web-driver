@@ -65,7 +65,6 @@ const productFields = [
   { name: 'returnable', label: 'Returnable', type: 'switch' },
 
   // Merchandising & limits
-  { name: 'badge', label: 'Badge', placeholder: 'Bestseller / Fresh Harvest' },
   { name: 'sortOrder', label: 'Sort order', type: 'number' },
   { name: 'maxOrderQty', label: 'Max order qty (0 = unlimited)', type: 'number' },
   { name: 'isFeatured', label: 'Featured (Fresh picks rail)', type: 'switch' },
@@ -105,7 +104,7 @@ const productBody = (f) => ({
   isOrganic: Boolean(f.isOrganic),
   isPerishable: f.isPerishable ?? true,
   returnable: Boolean(f.returnable),
-  badge: f.badge || '',
+  badge: '', // old single badge, now part of badges
   isFeatured: Boolean(f.isFeatured),
   sortOrder: Number(f.sortOrder || 0),
   maxOrderQty: Number(f.maxOrderQty || 0),
@@ -165,7 +164,7 @@ export function Products() {
               <div>
                 <div className="flex items-center gap-1.5">
                   <p className="font-semibold">{r.name}</p>
-                  {r.badge && <Badge tone="green">{r.badge}</Badge>}
+                  {(r.badges?.length ? r.badges : r.badge ? [r.badge] : []).map((b) => <Badge key={b} tone="green">{b}</Badge>)}
                   {r.isFeatured && <Badge tone="amber">Featured</Badge>}
                 </div>
                 <p className="text-xs text-stone-500">/{r.slug}{r.origin ? ` · ${r.origin}` : ''}</p>
@@ -217,6 +216,7 @@ export function ProductEdit() {
     setForm({
       ...p,
       tags: Array.isArray(p.tags) ? p.tags.join(', ') : p.tags || '',
+      badges: p.badges?.length ? p.badges : p.badge ? [p.badge.slice(0, 24)] : [],
       attributes: p.attributes || {},
     });
     setVariants(v);

@@ -13,7 +13,10 @@ export default function ProductTags({ value, onChange, name }) {
   useEffect(() => {
     let live = true;
     const t = setTimeout(() => {
-      get('/products/tags', { name: name || '' }).then((r) => { if (live && r) setSugg(r); }).catch(() => {});
+      // admin get() returns the whole envelope { success, data }
+      get('/products/tags', { name: name || '' })
+        .then((r) => { if (live) setSugg({ used: r?.data?.used || [], names: r?.data?.names || [] }); })
+        .catch(() => {});
     }, 400);
     return () => { live = false; clearTimeout(t); };
   }, [name]);

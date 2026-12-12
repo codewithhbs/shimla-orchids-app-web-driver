@@ -89,7 +89,7 @@ export default function ProductView({ initial, related = [], relatedStore }) {
             ) : (
               <div className="flex h-full items-center justify-center text-9xl">🍎</div>
             )}
-            {p.badge && <span className="absolute left-3 top-3 rounded-lg bg-amber-300 px-2.5 py-1 text-xs font-extrabold text-amber-950">{p.badge}</span>}
+            {p.badge && !p.badges?.length && <span className="absolute left-3 top-3 rounded-lg bg-amber-300 px-2.5 py-1 text-xs font-extrabold text-amber-950">{p.badge}</span>}
             <button onClick={share} aria-label="Share" className="absolute right-3 top-3 grid h-11 w-11 place-items-center rounded-full bg-white text-stone-600 shadow-md transition hover:text-green-600 active:scale-90">
               <Share2 className="h-5 w-5" />
             </button>
