@@ -1,5 +1,6 @@
+import crypto from 'node:crypto';
 import mongoose from 'mongoose';
-import { Order, Payment, Refund, User, WalletTxn } from '../../models/index.js';
+import { Order, Payment, Refund, User, WalletTxn, Coupon } from '../../models/index.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { refundLines, refundedAmount } from '../../utils/refundMath.js';
 import { getSetting } from './checkout.js';
@@ -19,6 +20,35 @@ export async function syncPaymentStatus(orderId, session = null) {
   const total = sent.reduce((s, r) => s + r.amount, 0);
   const status = sent.some((r) => r.status === 'initiated') ? 'refund_initiated' : total >= order.total ? 'refunded' : 'partially_refunded';
   await Order.updateOne({ _id: orderId }, { paymentStatus: status }, { session });
+}
+
+export const COUPON_DAYS = 180;
+
+// Store credit as a single-use coupon for this customer only.
+// minOrder is Re 1 above the value, so no part of it is lost and the order never drops to zero
+export async function createRefundCoupon({ user, amount, order, session }) {
+  const code = `RF${crypto.randomBytes(5).toString('hex').toUpperCase()}`;
+  await Coupon.create([{
+    code, type: 'flat', value: amount, minOrder: amount + 100, usageLimit: 1, perUserLimit: 1, user, isPublic: false,
+    endsAt: new Date(Date.now() + COUPON_DAYS * 86_400_000),
+    title: 'Refund coupon', description: `Refund for order ${order.number}`,
+  }], { session });
+  return code;
+}
+
+// Pays a wallet or coupon refund at once. A Razorpay ('original') refund is left for staff to send
+export async function settleRefund({ refund, order, session }) {
+  if (refund.destination === 'wallet') await creditWallet({ user: refund.user, amount: refund.amount, order, session });
+  else if (refund.destination === 'coupon') refund.couponCode = await createRefundCoupon({ user: refund.user, amount: refund.amount, order, session });
+  else return false;
+  refund.status = 'refunded';
+  return true;
+}
+
+// Coupons work only on retail checkout, so bulk vendor orders cannot get one
+export function pickDestination(wanted, { order, payment }) {
+  if (wanted === 'coupon' && order.channel !== 'vendor') return 'coupon';
+  return wanted === 'original' && canRefundOriginal(payment) ? 'original' : 'wallet';
 }
 
 // Only online payments can go back through Razorpay. COD and wallet money goes to the wallet
@@ -52,7 +82,7 @@ export async function requestRefund({ orderId, userId, items, amount, reason, de
     if (!value || value < 1 || value > left) throw new ApiError(409, 'Refund exceeds paid amount');
     [refund] = await Refund.create([{
       order: order._id, payment: payment._id, user: order.user, amount: value, reason, items: lines, requestedBy,
-      destination: destination === 'original' && canRefundOriginal(payment) ? 'original' : 'wallet',
+      destination: pickDestination(destination, { order, payment }),
     }], { session });
   });
   return refund;
@@ -65,10 +95,9 @@ export async function refundOnCancel({ order, reason, destination, session }) {
   const refunds = await Refund.find({ order: order._id }).session(session);
   const amount = payment.amount - refundedAmount(refunds);
   if (amount <= 0) return;
-  const toWallet = destination !== 'original' || !canRefundOriginal(payment);
-  await Refund.create([{ order: order._id, payment: payment._id, user: order.user, amount, reason, destination: toWallet ? 'wallet' : 'original', status: toWallet ? 'refunded' : 'requested' }], { session });
-  if (toWallet) {
-    await creditWallet({ user: order.user, amount, order, session });
+  const [refund] = await Refund.create([{ order: order._id, payment: payment._id, user: order.user, amount, reason, destination: pickDestination(destination, { order, payment }), status: 'requested' }], { session });
+  if (await settleRefund({ refund, order, session })) {
+    await refund.save({ session });
     order.paymentStatus = 'refunded';
   }
 }

@@ -53,6 +53,7 @@ export const schemas = {
       "cancelled",
     ]),
     note: z.string().max(300).optional(),
+    refundTo: z.enum(["original", "wallet", "coupon"]).optional(), // only when cancelling a paid order
   }),
   assign: z.object({ driver: id }),
   time: z.object({
@@ -116,7 +117,11 @@ export async function markSeen(req, res) {
 }
 
 export async function setStatus(req, res) {
-  const { status, note } = req.valid.body;
+  const { status, note, refundTo } = req.valid.body;
+  // Choosing where money goes is a payments decision, not just an order one
+  const perms = req.user.role?.permissions || [];
+  if (refundTo && !perms.includes("*") && !perms.includes("payments.write"))
+    throw new ApiError(403, "You cannot choose the refund method");
   let order;
   let delivery;
   await mongoose.connection.transaction(async (session) => {
@@ -139,7 +144,7 @@ export async function setStatus(req, res) {
       if (delivery) delivery.status = "failed";
       if (!["pending", "failed"].includes(order.paymentStatus)) {
         // Online: request goes to Refunds for Razorpay. Wallet: credited back now
-        await refundOnCancel({ order, reason: note || "Order cancelled", destination: order.paymentMethod === "online" ? "original" : "wallet", session });
+        await refundOnCancel({ order, reason: note || "Order cancelled", destination: refundTo || (order.paymentMethod === "online" ? "original" : "wallet"), session });
       }
     }
     if (status !== "delivered") {

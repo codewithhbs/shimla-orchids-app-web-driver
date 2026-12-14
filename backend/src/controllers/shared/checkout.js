@@ -58,6 +58,7 @@ export async function discountFor(code, { storeId, userId, lines }, session = nu
   const coupon = await Coupon.findOne({ code: String(code).toUpperCase(), isActive: true }).session(session);
   const now = new Date();
   if (!coupon || (coupon.startsAt && coupon.startsAt > now) || (coupon.endsAt && coupon.endsAt < now)) throw new ApiError(422, 'Invalid or expired coupon');
+  if (coupon.user && String(coupon.user) !== String(userId)) throw new ApiError(422, 'Invalid or expired coupon');
   if (coupon.stores.length && !coupon.stores.some((s) => s.equals(storeId))) throw new ApiError(422, 'Coupon not valid in your area');
   if (coupon.usageLimit && coupon.used >= coupon.usageLimit) throw new ApiError(422, 'Coupon limit reached');
   const used = await Order.countDocuments({ user: userId, coupon: coupon._id, status: { $nin: ['cancelled', 'payment_failed'] } }).session(session);

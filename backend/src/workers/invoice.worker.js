@@ -26,7 +26,7 @@ export default async function invoice({ data }) {
     gstin: await getSetting('gstin', order.store),
     state: await getSetting('business_state', order.store),
   };
-  const buyer = order.vendor ? await Vendor.findById(order.vendor).select('name address gstin creditDays').lean() : null;
+  const buyer = order.vendor ? await Vendor.findById(order.vendor).select('name address mobile gstin creditDays').lean() : null;
   const key = `invoices/${order._id}.pdf`;
   const { client, cfg } = await getR2();
   await client.send(new PutObjectCommand({ Bucket: cfg.privateBucket, Key: key, Body: await buildInvoice({ ...order.toObject(), buyer, deliveredAt: order.statusHistory.find((h) => h.status === 'delivered')?.at }, business), ContentType: 'application/pdf' }));

@@ -96,7 +96,7 @@ export async function list(req, res) {
 
 export async function get(req, res) {
   const order = await find(req);
-  const refunds = await Refund.find({ order: order._id }).select('amount status createdAt items destination reason').sort('-createdAt').lean();
+  const refunds = await Refund.find({ order: order._id }).select('amount status createdAt items destination reason couponCode').sort('-createdAt').lean();
   ok(res, { order, refunds });
 }
 

@@ -21,15 +21,16 @@ export default function Refund() {
   const refunds = data?.refunds || [];
   const r = refunds[sel] || refunds[0];
   const o = data?.order;
-  const toWallet = r?.destination === 'wallet' || o?.paymentMethod === 'wallet';
+  const coupon = r?.destination === 'coupon';
+  const toWallet = !coupon && (r?.destination === 'wallet' || o?.paymentMethod === 'wallet');
   const rank = r ? (r.status === 'rejected' ? -1 : ORDER.indexOf(r.status)) : -1;
   const steps = r?.status === 'rejected'
     ? [{ key: 'a', title: 'Refund requested', done: true }, { key: 'b', title: 'Refund rejected', sub: 'Contact support for details', done: true }]
     : [
       { key: 'requested', title: 'Refund requested', sub: dateTime(r?.createdAt), done: rank >= 0 },
       { key: 'approved', title: 'Approved', done: rank >= 1 },
-      { key: 'initiated', title: 'Refund initiated', sub: toWallet ? 'Added to wallet on approval' : 'Sent to your bank / payment app', done: rank >= 2 },
-      { key: 'refunded', title: 'Refund completed', sub: toWallet ? 'Credited to Shimla Wallet' : 'Usually 5–7 working days', done: rank >= 3 },
+      { key: 'initiated', title: 'Refund initiated', sub: coupon ? 'Coupon created on approval' : toWallet ? 'Added to wallet on approval' : 'Sent to your bank / payment app', done: rank >= 2 },
+      { key: 'refunded', title: 'Refund completed', sub: coupon ? 'Use your coupon at checkout' : toWallet ? 'Credited to Shimla Wallet' : 'Usually 5–7 working days', done: rank >= 3 },
     ];
   return (
     <Screen>
@@ -47,6 +48,12 @@ export default function Refund() {
             <Text style={font.small}>for order #{o?.number}</Text>
             {r.items?.length ? <Text style={[font.small, { textAlign: 'center', marginTop: 4 }]}>{r.items.map((i) => `${i.name} × ${i.quantity}`).join(', ')}</Text> : null}
           </Card>
+          {r.couponCode ? (
+            <Card onPress={async () => { await Clipboard.setStringAsync(r.couponCode); toast('Coupon code copied', 'success'); }}>
+              <Text style={font.small}>Your coupon (orders above {rupees(r.amount)})</Text>
+              <Text style={font.h1}>{r.couponCode}</Text>
+            </Card>
+          ) : null}
           <Card onPress={async () => { await Clipboard.setStringAsync(String(r._id)); toast('Refund ID copied', 'success'); }}>
             <Row style={{ justifyContent: 'space-between' }}>
               <View><Text style={font.small}>Refund ID</Text><Text style={font.label}>{String(r._id).toUpperCase()}</Text></View>

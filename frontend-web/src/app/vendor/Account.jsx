@@ -131,7 +131,8 @@ export function Orders({ onReorder }) {
             <button onClick={() => onReorder(o)} className="flex items-center gap-1 rounded-lg border border-stone-200 px-3 py-2 font-bold text-green-700"><RotateCcw className="h-4 w-4" /> Order again</button>
             {o.hasInvoice
               ? <button onClick={() => invoice(o._id)} className="flex items-center gap-1 rounded-lg border border-stone-200 px-3 py-2 font-bold text-stone-700"><FileText className="h-4 w-4" /> {o.invoiceNumber || 'Invoice'}</button>
-              : <span className="self-center text-xs text-stone-400">Invoice after delivery</span>}
+              : o.status !== 'cancelled' && <span className="self-center text-xs text-stone-400">Invoice after delivery</span>}
+            {['pending_payment', 'placed', 'accepted'].includes(o.status) && <Link href={`/orders/${o._id}?cancel=1`} className="rounded-lg px-3 py-2 font-bold text-red-600 hover:bg-red-50">Cancel order</Link>}
           </div>
         </div>
       ))}

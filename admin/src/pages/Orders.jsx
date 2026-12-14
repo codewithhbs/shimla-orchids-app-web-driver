@@ -191,7 +191,7 @@ export function OrderDetail() {
           <Section title="Payment">
             <div className="flex items-center justify-between"><span className="text-sm font-semibold uppercase">{o.paymentMethod}{o.channel === 'vendor' && <span className="badge ml-2 bg-amber-100 text-amber-800">Bulk vendor</span>}</span><StatusPill s={o.paymentStatus} /></div>
             {payments.map((p) => <div key={p._id} className="mt-3 flex justify-between text-sm"><span className="text-stone-500">{p.razorpayPaymentId || p.method} · <StatusPill s={p.status} /></span><span>{rupees(p.amount)}</span></div>)}
-            {refunds.length > 0 && <div className="mt-4 border-t border-stone-100 pt-3"><p className="label">Refunds</p>{refunds.map((r) => <div key={r._id} className="mb-1.5"><div className="flex justify-between text-sm"><StatusPill s={r.status} /><span>{rupees(r.amount)} → {r.destination === 'wallet' ? 'wallet' : 'razorpay'}</span></div>{r.items?.length > 0 && <p className="text-xs text-stone-500">{r.items.map((i) => `${i.name} × ${i.quantity}`).join(', ')}</p>}</div>)}</div>}
+            {refunds.length > 0 && <div className="mt-4 border-t border-stone-100 pt-3"><p className="label">Refunds</p>{refunds.map((r) => <div key={r._id} className="mb-1.5"><div className="flex justify-between text-sm"><StatusPill s={r.status} /><span>{rupees(r.amount)} → {r.destination === 'original' ? 'razorpay' : r.destination}{r.couponCode && ` ${r.couponCode}`}</span></div>{r.items?.length > 0 && <p className="text-xs text-stone-500">{r.items.map((i) => `${i.name} × ${i.quantity}`).join(', ')}</p>}</div>)}</div>}
             {refundable && can('payments.write') && <button className="btn-ghost mt-4 w-full" onClick={() => setModal({ type: 'refund', qty: {}, amount: null, reason: '', destination: paidOnline ? 'original' : 'wallet' })}><Undo2 className="h-4 w-4" />Create refund</button>}
           </Section>
 
@@ -206,8 +206,19 @@ export function OrderDetail() {
       </div>
 
       <Modal open={modal?.type === 'cancel'} onClose={() => setModal(null)} title="Cancel order"
-        footer={<><button className="btn-ghost" onClick={() => setModal(null)}>Back</button><button className="btn bg-red-600 text-white" disabled={busy} onClick={() => act(() => patch(`/orders/${id}/status`, { status: 'cancelled', note: modal.note || undefined }), 'Order cancelled')}>Cancel order</button></>}>
-        <Field label="Reason" hint={paidOnline ? 'A refund request will be created automatically.' : ''}><textarea className="input" rows={3} value={modal?.note || ''} onChange={(e) => setModal({ ...modal, note: e.target.value })} /></Field>
+        footer={<><button className="btn-ghost" onClick={() => setModal(null)}>Back</button><button className="btn bg-red-600 text-white" disabled={busy} onClick={() => act(() => patch(`/orders/${id}/status`, { status: 'cancelled', note: modal.note || undefined, refundTo: modal.refundTo || undefined }), 'Order cancelled')}>Cancel order</button></>}>
+        {refundable && can('payments.write') && (
+          <Field label="Refund to" hint="Wallet and coupon are given at once. Razorpay: send it from Refunds.">
+            <select className="input mb-3" value={modal?.refundTo || ''} onChange={(e) => setModal({ ...modal, refundTo: e.target.value })}>
+              <option value="">Default ({paidOnline ? 'Razorpay' : 'wallet'})</option>
+              {paidOnline && <option value="original">Razorpay (original payment)</option>}
+              <option value="wallet">Customer wallet</option>
+              {o.channel !== 'vendor' && <option value="coupon">Coupon code</option>}
+            </select>
+          </Field>
+        )}
+        {o.paymentMethod === 'credit' && <p className="mb-3 text-sm text-stone-500">Credit order: cancelling frees the vendor's credit limit.</p>}
+        <Field label="Reason"><textarea className="input" rows={3} value={modal?.note || ''} onChange={(e) => setModal({ ...modal, note: e.target.value })} /></Field>
       </Modal>
       {modal?.type === 'assign' && <AssignModal order={o} busy={busy} onClose={() => setModal(null)} onAssign={(driver) => act(() => post(`/orders/${id}/assign`, { driver }), 'Driver assigned')} />}
       <Modal open={modal?.type === 'time'} onClose={() => setModal(null)} title="Change delivery time"
@@ -238,6 +249,7 @@ export function OrderDetail() {
             <select className="input" value={modal.destination} onChange={(e) => setModal({ ...modal, destination: e.target.value })}>
               {paidOnline && <option value="original">Razorpay (original payment)</option>}
               <option value="wallet">Customer wallet</option>
+              {o.channel !== 'vendor' && <option value="coupon">Coupon code</option>}
             </select>
           </Field>
           <Field label="Reason"><input className="input" value={modal.reason} onChange={(e) => setModal({ ...modal, reason: e.target.value })} /></Field>

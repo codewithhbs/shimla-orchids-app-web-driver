@@ -17,6 +17,7 @@ const schema = new mongoose.Schema({
   isActive: { type: Boolean, default: true },
   title: String, // shown in the app coupon list
   description: String,
+  user: ref('User'), // set = only this customer can use it (refund coupons)
   isPublic: { type: Boolean, default: true }, // false = hidden code (still redeemable)
 }, { timestamps: true });
 

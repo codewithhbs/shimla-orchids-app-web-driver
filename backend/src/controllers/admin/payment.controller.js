@@ -6,7 +6,7 @@ import { ok } from '../../utils/response.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { crud } from './_crud.js';
 import { audit, notify } from './_helpers.js';
-import { requestRefund, creditWallet, syncPaymentStatus } from '../shared/refunds.js';
+import { requestRefund, settleRefund, pickDestination, syncPaymentStatus } from '../shared/refunds.js';
 import { refundedAmount } from '../../utils/refundMath.js';
 
 export const payments = crud(Payment, { fields: [], filters: ['status', 'method', 'order'], search: ['razorpayPaymentId', 'razorpayOrderId'], populate: 'order user' });
@@ -18,9 +18,10 @@ export const schemas = {
   create: z.object({
     order: id, amount: z.number().int().min(100).optional(), reason: z.string().max(300),
     items: z.array(z.object({ variant: id, quantity: z.number().int().min(1) })).max(100).optional(),
-    destination: z.enum(['original', 'wallet']).default('original'),
+    destination: z.enum(['original', 'wallet', 'coupon']).default('original'),
   }).refine((v) => v.amount || v.items?.length, { message: 'Choose items or enter an amount', path: ['amount'] }),
-  decide: z.object({ status: z.enum(['approved', 'rejected']) }),
+  // destination lets staff change where the money goes while approving
+  decide: z.object({ status: z.enum(['approved', 'rejected']), destination: z.enum(['original', 'wallet', 'coupon']).optional() }),
 };
 
 async function checkLimit(payment, amount, skipId) {
@@ -37,25 +38,32 @@ export async function createRefund(req, res) {
 
 const told = (refund, status) => notify([refund.user], 'customer', 'Refund update', `Refund of Rs ${refund.amount / 100} ${status}`, refund.order, { type: 'refund', link: `/order/refund/${refund.order}` });
 
-// Approving a wallet refund pays it at once; Razorpay refunds are sent with /initiate
+// Approving a wallet or coupon refund pays it at once; Razorpay refunds are sent with /initiate.
+// An approved (not yet sent) Razorpay refund can still be moved to wallet or coupon
 export async function decide(req, res) {
-  const { status } = req.valid.body;
+  const { status, destination } = req.valid.body;
   let refund;
   await mongoose.connection.transaction(async (session) => {
-    refund = await Refund.findOne({ _id: req.params.id, status: 'requested' }).session(session);
+    const from = status === 'approved' && destination ? ['requested', 'approved'] : ['requested'];
+    refund = await Refund.findOne({ _id: req.params.id, status: { $in: from } }).session(session);
     if (!refund) throw new ApiError(409, 'Refund is not pending');
     refund.status = status;
     refund.handledBy = req.user._id;
-    if (status === 'approved' && refund.destination === 'wallet') {
+    if (status === 'approved') {
       const order = await Order.findById(refund.order).session(session);
-      await creditWallet({ user: refund.user, amount: refund.amount, order, session });
-      refund.status = 'refunded';
+      if (destination) {
+        const payment = await Payment.findById(refund.payment).session(session);
+        if (pickDestination(destination, { order, payment }) !== destination) throw new ApiError(409, destination === 'coupon' ? 'Coupon is not available for bulk orders' : 'This order was not paid through Razorpay');
+        refund.destination = destination;
+      }
+      await settleRefund({ refund, order, session });
     }
     await refund.save({ session });
     await syncPaymentStatus(refund.order, session);
   });
   await audit(req, 'refund.decide', refund, req.valid.body);
-  await told(refund, refund.status === 'refunded' ? 'added to your wallet' : refund.status);
+  const done = { wallet: 'added to your wallet', coupon: `given as coupon ${refund.couponCode}` };
+  await told(refund, refund.status === 'refunded' ? done[refund.destination] : refund.status);
   ok(res, refund);
 }
 
@@ -70,7 +78,7 @@ async function finish(refund, status) {
 export async function initiate(req, res) {
   const pending = await Refund.findById(req.params.id).populate('payment');
   const payment = pending?.payment;
-  if (!payment?.razorpayPaymentId || pending.destination === 'wallet') throw new ApiError(409, 'No online payment to refund');
+  if (!payment?.razorpayPaymentId || pending.destination !== 'original') throw new ApiError(409, 'No online payment to refund');
   await checkLimit(payment, pending.amount, pending._id);
   // Claim first so a double click cannot refund twice
   const refund = await Refund.findOneAndUpdate({ _id: pending._id, status: 'approved' }, { status: 'initiated', handledBy: req.user._id }, { returnDocument: 'after' });
@@ -92,7 +100,7 @@ export async function initiate(req, res) {
 }
 
 export async function complete(req, res) {
-  const refund = await Refund.findOne({ _id: req.params.id, destination: { $ne: 'wallet' }, status: { $in: ['approved', 'initiated'] } });
+  const refund = await Refund.findOne({ _id: req.params.id, destination: 'original', status: { $in: ['approved', 'initiated'] } });
   if (!refund) throw new ApiError(409, 'Refund cannot be completed');
   refund.handledBy = req.user._id;
   await finish(refund, 'refunded');

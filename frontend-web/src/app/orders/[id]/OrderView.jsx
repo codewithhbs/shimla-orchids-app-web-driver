@@ -109,6 +109,8 @@ function Detail({ id }) {
   const [review, setReview] = useState(null);
   const [busy, setBusy] = useState('');
   const [showSteps, setShowSteps] = useState(true);
+  // "Cancel order" in the vendor portal opens this page with ?cancel=1
+  useEffect(() => { if (new URLSearchParams(window.location.search).get('cancel')) setCancelOpen(true); }, []);
   const welcomed = useRef(false);
 
   const load = useCallback(async () => {
@@ -323,7 +325,8 @@ function Detail({ id }) {
               <p key={r._id} className="mt-3 flex items-start gap-2 rounded-xl bg-sky-50 p-2.5 text-xs text-sky-900">
                 <RotateCcw className="h-4 w-4 shrink-0" />
                 <span>
-                  Refund {rupees(r.amount)} · {r.status} · to {r.destination === 'wallet' ? 'wallet' : 'original payment'}
+                  Refund {rupees(r.amount)} · {r.status} · to {{ wallet: 'wallet', coupon: 'coupon code' }[r.destination] || 'original payment'}
+                  {r.couponCode && <span className="block font-bold">Coupon {r.couponCode} · use at checkout on orders above {rupees(r.amount)}</span>}
                   {r.items?.length > 0 && <span className="block text-sky-700">{r.items.map((i) => `${i.name} × ${i.quantity}`).join(', ')}</span>}
                 </span>
               </p>
@@ -350,7 +353,7 @@ function Detail({ id }) {
       </div>
 
       <Modal open={cancelOpen} onClose={() => setCancelOpen(false)} title="Cancel this order?">
-        <p className="mb-3 text-sm text-stone-500">{order.paymentStatus === 'paid' && order.paymentMethod === 'wallet' ? 'The amount goes back to your Shimla Wallet instantly.' : 'This cannot be undone.'}</p>
+        <p className="mb-3 text-sm text-stone-500">{order.paymentStatus === 'paid' && order.paymentMethod === 'wallet' ? 'The amount goes back to your Shimla Wallet instantly.' : order.paymentMethod === 'credit' ? 'No money is charged. The amount returns to your credit limit.' : 'This cannot be undone.'}</p>
         {order.paymentStatus === 'paid' && order.paymentMethod === 'online' && (
           <div className="mb-4"><DestinationPicker options={['wallet', 'original']} value={refundTo} onChange={setRefundTo} /></div>
         )}
