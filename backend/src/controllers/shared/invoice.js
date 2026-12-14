@@ -25,10 +25,12 @@ export function buildInvoice(order, business) {
     doc.fontSize(9).text([business.address, business.state].filter(Boolean).join(', '));
     if (business.gstin) doc.text(`GSTIN: ${business.gstin}`);
     doc.moveDown().fontSize(14).text(title);
-    doc.fontSize(9).text(`Invoice: ${order.invoiceNumber}`).text(`Order: ${order.number}`)
+    doc.fontSize(9).text(`Invoice: ${order.invoiceNumber}`).text(`Order: ${order.number}${order.poNumber ? `  |  Your PO: ${order.poNumber}` : ''}`)
       .text(`Date: ${new Date(order.deliveredAt || order.createdAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}`);
     const a = order.addressSnapshot || {};
     doc.moveDown().text(`Bill to: ${[a.name, a.mobile, a.line1, a.state, a.pincode].filter(Boolean).join(', ')}`);
+    if (order.buyer) doc.text(`Buyer: ${[order.buyer.name, order.buyer.address].filter(Boolean).join(', ')}${order.buyer.gstin ? `  |  GSTIN: ${order.buyer.gstin}` : ''}`);
+    if (order.paymentMethod === 'credit') doc.text(`Payment: on credit, due in ${order.buyer?.creditDays ?? 0} days from delivery`);
     doc.text(`Place of supply: ${a.state || business.state || '-'} (${interState ? 'inter-state' : 'intra-state'})`);
     doc.moveDown();
 

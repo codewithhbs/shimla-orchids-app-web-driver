@@ -19,13 +19,14 @@ const schema = new mongoose.Schema({
   deliveryTime: { from: Date, to: Date },
   deliveryTimeHistory: [{ from: Date, to: Date, reason: String, by: ref('User'), at: { type: Date, default: Date.now } }],
   subtotal: money, discount: money, deliveryCharge: money, tax: money, total: money,
-  paymentMethod: { type: String, enum: ['online', 'cod', 'wallet'], required: true },
+  paymentMethod: { type: String, enum: ['online', 'cod', 'wallet', 'credit'], required: true },
   paymentStatus: { type: String, enum: ['pending', 'paid', 'failed', 'refund_initiated', 'partially_refunded', 'refunded'], default: 'pending' },
   status: { type: String, enum: ORDER_STATUS, default: 'placed' },
   statusHistory: [{ status: { type: String, enum: ORDER_STATUS }, by: ref('User'), note: String, at: { type: Date, default: Date.now } }],
   seenByAdminAt: Date,
   channel: { type: String, enum: ['retail', 'vendor'], default: 'retail' }, // vendor = bulk order
   vendor: ref('Vendor'),
+  poNumber: { type: String, maxlength: 40 }, // vendor's own purchase order number
   refundSeq: { type: Number, default: 0 },
   deliveryTaxPercent: { type: Number, default: 0 },
   deliveryHsn: String,

@@ -13,6 +13,9 @@ const schema = new mongoose.Schema({
   bulkEnabled: { type: Boolean, default: false }, // can log in on the website and place bulk orders
   bulkDiscountPercent: { type: Number, default: 0, min: 0, max: 90 },
   minBulkOrder: money, // paise
+  creditLimit: money, // paise, 0 = no credit
+  creditDays: { type: Number, default: 15, min: 0, max: 180 }, // due this many days after delivery
+  creditSeq: { type: Number, default: 0 }, // makes two parallel credit orders conflict
   createdBy: ref('User', true),
 }, { timestamps: true });
 

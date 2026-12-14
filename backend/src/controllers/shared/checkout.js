@@ -6,6 +6,7 @@ import { ApiError } from '../../utils/ApiError.js';
 import { allocate, includedTax } from '../../utils/tax.js';
 import { emit, notify } from '../admin/_helpers.js';
 import { notifyOrder } from '../../services/orderNotify.js';
+import { reserveCredit } from './credit.js';
 
 export const PAYMENT_WINDOW_MS = 15 * 60 * 1000;
 
@@ -109,7 +110,8 @@ export async function releaseOrder(order, session) {
   if (order.coupon) await Coupon.updateOne({ _id: order.coupon, used: { $gt: 0 } }, { $inc: { used: -1 } }, { session });
 }
 
-export async function placeOrder({ userId, address, addressId, items, slotId, couponCode, paymentMethod, actorId, storeCheck, vendor }) {
+export async function placeOrder({ userId, address, addressId, items, slotId, couponCode, paymentMethod, actorId, storeCheck, vendor, poNumber }) {
+  if (paymentMethod === 'credit' && !vendor) throw new ApiError(422, 'Credit is only for bulk vendor orders');
   const area = await resolveArea(address);
   if (!area) throw new ApiError(422, 'We do not deliver to this address yet');
   const storeId = area.store._id;
@@ -151,11 +153,13 @@ export async function placeOrder({ userId, address, addressId, items, slotId, co
       if (!res.modifiedCount) throw new ApiError(409, 'Coupon limit reached');
     }
 
+    if (paymentMethod === 'credit') await reserveCredit(vendor._id, q.total, session);
+
     const status = paymentMethod === 'online' ? 'pending_payment' : 'placed';
     [order] = await Order.create([{
       number: `SO-${new mongoose.Types.ObjectId().toString().toUpperCase()}`,
       user: userId, store: storeId,
-      ...(vendor && { channel: 'vendor', vendor: vendor._id }),
+      ...(vendor && { channel: 'vendor', vendor: vendor._id, poNumber }),
       items: q.lines.map(({ variant, name, label, image, price, quantity, total, taxPercent, hsn, discount }) => ({ variant, name, label, image, price, quantity, total, taxPercent, hsn, discount })),
       address: addressId,
       addressSnapshot: { name: address.name, mobile: address.mobile, line1: address.line1, landmark: address.landmark, state: address.state, pincode: address.pincode, location: address.location },

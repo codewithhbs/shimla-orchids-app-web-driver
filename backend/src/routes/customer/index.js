@@ -69,7 +69,12 @@ router.get('/me/recently-bought', me, catalog.recentlyBought);
 
 // Bulk orders (approved vendors only)
 const bulk = [...me, vendor.onlyVendor];
+router.get('/me/vendor-status', me, vendor.status);
 router.get('/vendor/me', bulk, vendor.me);
+router.get('/vendor/account', bulk, vendor.account);
+router.get('/vendor/orders', bulk, vendor.orders);
+router.post('/vendor/pay', bulk, body(vendor.schemas.pay), vendor.payDues);
+router.post('/vendor/pay/verify', bulk, body(vendor.schemas.verify), vendor.verifyDues);
 router.get('/vendor/catalog', bulk, vendor.catalog);
 router.post('/vendor/quote', bulk, body(vendor.schemas.quote), vendor.bulkQuote);
 router.post('/vendor/orders', bulk, body(vendor.schemas.order), vendor.createOrder);

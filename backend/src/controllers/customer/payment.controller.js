@@ -5,6 +5,7 @@ import { ok } from '../../utils/response.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { markPaid } from '../shared/checkout.js';
 import { syncPaymentStatus } from '../shared/refunds.js';
+import { markVendorPaid, findVendorPayment } from '../shared/credit.js';
 import { getIntegration } from '../../services/integrations.js';
 
 export const verifySchema = z.object({ razorpay_order_id: z.string(), razorpay_payment_id: z.string(), razorpay_signature: z.string() });
@@ -30,7 +31,9 @@ export async function webhook(req, res) {
     const p = payload.payment.entity;
     const ours = await Payment.findOne({ razorpayOrderId: p.order_id });
     if (ours && ours.amount === p.amount) await markPaid(p.order_id, p.id);
-    else if (!ours) await (await import('./extras.controller.js')).creditTopup(p.order_id, p.id, p.amount); // wallet top-up
+    else if (!ours && (await findVendorPayment(p.order_id))) {
+      if ((await findVendorPayment(p.order_id)).amount === p.amount) await markVendorPaid(p.order_id, p.id);
+    } else if (!ours) await (await import('./extras.controller.js')).creditTopup(p.order_id, p.id, p.amount); // wallet top-up
   }
   if (event === 'refund.processed') {
     const refund = await Refund.findOneAndUpdate({ gatewayRefundId: payload.refund.entity.id }, { status: 'refunded' });

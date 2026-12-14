@@ -12,6 +12,7 @@ export { default as ProductVariant } from './ProductVariant.js';
 export { default as Inventory } from './Inventory.js';
 export { default as StockMovement } from './StockMovement.js';
 export { default as Vendor } from './Vendor.js';
+export { default as VendorPayment } from './VendorPayment.js';
 export { default as Supplier } from './Supplier.js';
 export { default as PurchaseOrder } from './PurchaseOrder.js';
 export { default as SupplierPayment } from './SupplierPayment.js';

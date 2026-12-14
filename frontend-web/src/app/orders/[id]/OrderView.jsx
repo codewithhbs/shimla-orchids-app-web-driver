@@ -317,7 +317,7 @@ function Detail({ id }) {
               <div className="flex justify-between"><span className="text-stone-500">Delivery</span><span>{order.deliveryCharge ? rupees(order.deliveryCharge) : <b className="text-green-600">FREE</b>}</span></div>
               {order.tax > 0 && <div className="flex justify-between"><span className="text-stone-500">Taxes</span><span>{rupees(order.tax)}</span></div>}
               <div className="flex justify-between border-t border-dashed border-stone-200 pt-3 text-base font-extrabold"><span>Total</span><span>{rupees(order.total)}</span></div>
-              <p className="text-xs text-stone-500">{{ cod: 'Cash on delivery', wallet: 'Shimla Wallet' }[order.paymentMethod] || 'Online payment'} · <span className="capitalize">{order.paymentStatus.replaceAll('_', ' ')}</span></p>
+              <p className="text-xs text-stone-500">{{ cod: 'Cash on delivery', wallet: 'Shimla Wallet', credit: 'Vendor credit' }[order.paymentMethod] || 'Online payment'} · <span className="capitalize">{order.paymentStatus.replaceAll('_', ' ')}</span></p>
             </div>
             {refunds?.map((r) => (
               <p key={r._id} className="mt-3 flex items-start gap-2 rounded-xl bg-sky-50 p-2.5 text-xs text-sky-900">

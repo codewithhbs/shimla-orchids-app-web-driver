@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Plus, Trash2, BookOpen, IndianRupee, PackageCheck, Send, XCircle } from 'lucide-react';
 import ResourcePage from '../components/ResourcePage.jsx';
+import VendorAccount from '../components/VendorAccount.jsx';
 import { Active, Money, StatusPill, When, Badge } from '../components/cells.jsx';
 import { Drawer, Modal, PageLoader, Field, Spinner, Empty } from '../components/ui.jsx';
 import { RefSelect, MoneyInput, FormFields } from '../components/form.jsx';
@@ -28,15 +29,22 @@ const partyCols = [
 const activeFilter = [{ key: 'isActive', label: 'All status', options: [{ value: 'true', label: 'Active' }, { value: 'false', label: 'Inactive' }] }];
 
 export function Vendors() {
+  const [account, setAccount] = useState(null);
   return (
+    <>
     <ResourcePage title="Vendors" subtitle="Sellers whose products you list. Commission is used in settlement report." endpoint="/vendors" perm="vendors" itemName="vendor" createLabel="Add vendor"
-      defaults={{ isActive: true, commissionPercent: 0, bulkEnabled: false, bulkDiscountPercent: 0, minBulkOrder: 0 }} filters={activeFilter}
+      defaults={{ isActive: true, commissionPercent: 0, bulkEnabled: false, bulkDiscountPercent: 0, minBulkOrder: 0, creditLimit: 0, creditDays: 15 }} filters={activeFilter}
       fields={[...party.slice(0, 5), { name: 'commissionPercent', label: 'Commission %', type: 'number', min: 0, max: 100 },
         { name: 'bulkEnabled', label: 'Bulk ordering', type: 'switch', switchLabel: 'Can log in on website (with this mobile) and place bulk orders', full: true },
         { name: 'bulkDiscountPercent', label: 'Bulk discount %', type: 'number', min: 0, max: 90 },
         { name: 'minBulkOrder', label: 'Minimum bulk order', type: 'money' },
+        { name: 'creditLimit', label: 'Credit limit (0 = no credit)', type: 'money' },
+        { name: 'creditDays', label: 'Credit days after delivery', type: 'number', min: 0, max: 180 },
         ...party.slice(5)]}
+      rowActions={(r) => (r.bulkEnabled || r.creditLimit > 0) && <button title="Credit account" className="icon-btn hover:text-brand-700" onClick={() => setAccount(r)}><BookOpen className="h-4 w-4" /></button>}
       columns={[...partyCols, { label: 'Commission', render: (r) => `${r.commissionPercent || 0}%` }, { label: 'Bulk', render: (r) => (r.bulkEnabled ? `Yes · ${r.bulkDiscountPercent || 0}% off` : '—') }, { label: 'Status', render: (r) => <Active v={r.isActive} /> }]} />
+    <VendorAccount vendor={account} onClose={() => setAccount(null)} />
+    </>
   );
 }
 

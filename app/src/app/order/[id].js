@@ -20,7 +20,7 @@ import { haptic } from '../../lib/haptics';
 import { toast } from '../../components/Toast';
 import { colors, font, radius } from '../../theme';
 
-const PAY = { cod: 'Cash on Delivery', online: 'Paid online', wallet: 'Shimla Wallet' };
+const PAY = { cod: 'Cash on Delivery', online: 'Paid online', wallet: 'Shimla Wallet', credit: 'Vendor credit' };
 
 function RateOrder({ order, onDone }) {
   const [rating, setRating] = useState(0);

@@ -19,6 +19,7 @@ export default function Providers({ site, children }) {
   const [ready, setReady] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
   const afterLogin = useRef(null);
+  const [isVendor, setIsVendor] = useState(false); // approved bulk buyer: shows the "Bulk orders" button
 
   /* ---------- location ---------- */
   const [location, setLocationState] = useState(null); // { label, pincode, lat, lng, store, storeName, serviceable, deliveryCharge, freeDeliveryAbove, minOrder }
@@ -56,6 +57,14 @@ export default function Providers({ site, children }) {
     window.addEventListener('auth:logout', out);
     return () => window.removeEventListener('auth:logout', out);
   }, [loadCart, loadUnread, site.location?.enabled]);
+
+  useEffect(() => {
+    setIsVendor(false);
+    if (!user) return undefined;
+    let live = true;
+    get('/me/vendor-status').then((r) => { if (live) setIsVendor(Boolean(r?.isVendor)); }).catch(() => {});
+    return () => { live = false; };
+  }, [user?.mobile]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const unreadRef = useRef(0);
   useEffect(() => { unreadRef.current = unread; }, [unread]);
@@ -158,11 +167,11 @@ export default function Providers({ site, children }) {
   const count = cart.items.reduce((s, i) => s + i.quantity, 0);
 
   const value = useMemo(() => ({
-    site, user, setUser, ready, authOpen, setAuthOpen, requireLogin, onLoggedIn, logout,
+    site, user, setUser, isVendor, ready, authOpen, setAuthOpen, requireLogin, onLoggedIn, logout,
     location, setLocation, locOpen, setLocOpen, logConsent,
     cart, count, qtyOf, setQty, clearCart, reloadCart: () => loadCart(Boolean(user)),
     unread, setUnread, loadUnread,
-  }), [site, user, ready, authOpen, requireLogin, onLoggedIn, logout, location, setLocation, locOpen, logConsent, cart, count, qtyOf, setQty, clearCart, loadCart, unread, loadUnread]);
+  }), [site, user, isVendor, ready, authOpen, requireLogin, onLoggedIn, logout, location, setLocation, locOpen, logConsent, cart, count, qtyOf, setQty, clearCart, loadCart, unread, loadUnread]);
 
   return (
     <Ctx.Provider value={value}>

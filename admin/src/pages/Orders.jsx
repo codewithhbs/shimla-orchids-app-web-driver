@@ -45,7 +45,7 @@ export function Orders() {
           <div className="relative min-w-48 flex-1"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" /><input className="input pl-9" placeholder="Order number…" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} /></div>
           <div className="w-48"><RefSelect endpoint="/stores" value={f.store} onChange={(v) => set('store', v)} placeholder="All branches" /></div>
           <select className="input w-auto" value={f.status} onChange={(e) => set('status', e.target.value)}><option value="">All status</option>{ORDER_STATUS.map((x) => <option key={x} value={x}>{x.replace(/_/g, ' ')}</option>)}</select>
-          <select className="input w-auto" value={f.paymentMethod} onChange={(e) => set('paymentMethod', e.target.value)}><option value="">COD + Online</option><option value="cod">COD</option><option value="online">Online</option></select>
+          <select className="input w-auto" value={f.paymentMethod} onChange={(e) => set('paymentMethod', e.target.value)}><option value="">All payments</option><option value="cod">COD</option><option value="online">Online</option><option value="credit">Vendor credit</option></select>
           <select className="input w-auto" value={f.paymentStatus} onChange={(e) => set('paymentStatus', e.target.value)}><option value="">All payment</option>{['pending', 'paid', 'failed', 'refund_initiated', 'partially_refunded', 'refunded'].map((x) => <option key={x} value={x}>{x.replace(/_/g, ' ')}</option>)}</select>
           <input type="date" className="input w-auto" value={f.from} onChange={(e) => set('from', e.target.value)} />
           <input type="date" className="input w-auto" value={f.to} onChange={(e) => set('to', e.target.value)} />
