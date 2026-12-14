@@ -33,12 +33,13 @@ export async function api(path, { method = 'GET', body, params, auth = true, ret
   const url = new URL(`${API_URL}/customer${path}`);
   Object.entries(params || {}).forEach(([k, v]) => v != null && v !== '' && url.searchParams.set(k, v));
   const headers = { 'x-client': 'web' };
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  const form = typeof FormData !== 'undefined' && body instanceof FormData; // browser sets the boundary
+  if (body !== undefined && !form) headers['Content-Type'] = 'application/json';
   const t = auth ? tokens.get() : null;
   if (t?.accessToken) headers.Authorization = `Bearer ${t.accessToken}`;
   let res;
   try {
-    res = await fetch(url, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined });
+    res = await fetch(url, { method, headers, body: body === undefined || form ? body : JSON.stringify(body) });
   } catch {
     throw new ApiError('Network error. Check your internet.', 0);
   }

@@ -91,12 +91,12 @@ export const products = {
       .populate('category subCategory vendor')
       .lean();
     if (!product) throw new ApiError(404, 'Product not found');
-    ok(res, { ...product, variants: await ProductVariant.find({ product: product._id }).lean() });
+    ok(res, { ...product, variants: await ProductVariant.find({ product: product._id }).select('+vendorPacks').lean() });
   },
 };
 
 export const variants = crud(ProductVariant, {
-  fields: ['product', 'label', 'sku', 'unit', 'quantity', 'isActive'],
+  fields: ['product', 'label', 'sku', 'unit', 'quantity', 'isActive', 'vendorPacks'],
   search: ['sku', 'label'],
   filters: ['product', 'isActive'],
   populate: 'product',

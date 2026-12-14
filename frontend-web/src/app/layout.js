@@ -2,10 +2,14 @@ import './globals.css';
 import Providers from '@/context/Providers';
 import Header, { MobileTabBar } from '@/components/Header';
 import Footer, { WhatsAppFloat } from '@/components/Footer';
+import Shell from '@/components/Shell';
 import AuthModal from '@/components/AuthModal';
 import LocationModal from '@/components/LocationModal';
 import { getSite, sget } from '@/lib/server';
 import { img } from '@/lib/format';
+
+// Runs before the page is painted: a logged in vendor goes straight to the portal
+const VENDOR_GUARD = `try{var p=location.pathname,q=location.search,m=p.match(/^\\/orders\\/([^/]+)/);if(localStorage.getItem('so_vendor')&&!/^\\/(vendor|p)(\\/|$)/.test(p))location.replace(m?'/vendor/orders/'+m[1]+q:p==='/account/support'?'/vendor/support'+q:'/vendor')}catch(e){}`;
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
 
@@ -38,15 +42,17 @@ export default async function RootLayout({ children }) {
   return (
     <html lang="en">
       <body className="flex min-h-screen flex-col">
+        <script dangerouslySetInnerHTML={{ __html: VENDOR_GUARD }} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(org) }} />
         <Providers site={site}>
-          <Header categories={categories} />
-          <main className="flex-1">{children}</main>
-          <Footer site={site} menu={footerMenu} categories={categories} />
-          <MobileTabBar />
+          <Shell
+            header={<Header categories={categories} />}
+            footer={<><Footer site={site} menu={footerMenu} categories={categories} /><MobileTabBar /><LocationModal /></>}
+          >
+            {children}
+          </Shell>
           {/* <WhatsAppFloat number={site.contact.whatsapp} name={site.brand.name} /> */}
           <AuthModal />
-          <LocationModal />
         </Providers>
       </body>
     </html>

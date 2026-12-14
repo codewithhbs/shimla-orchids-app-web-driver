@@ -10,6 +10,7 @@ import { ApiError } from '../../utils/ApiError.js';
 import { emit, notify } from '../admin/_helpers.js';
 import { getDeliveryOtp } from '../shared/otp.js';
 import { invoiceUrl } from '../shared/invoice.js';
+import { openRefundTicket } from '../shared/ticket.js';
 import { requestRefund, refundOnCancel, refundWindow, canRefundOriginal } from '../shared/refunds.js';
 import { refundLines, refundedQty, refundedAmount } from '../../utils/refundMath.js';
 import { placeOrder, announceNewOrder, releaseOrder, failUnpaid, scheduleExpiry } from '../shared/checkout.js';
@@ -183,5 +184,6 @@ export async function refund(req, res) {
   const created = await requestRefund({ orderId: (await find(req)).id, userId: req.user._id, items, reason, destination: refundTo, requestedBy: req.user._id, checkWindow: true });
   const staff = await User.find({ type: 'staff', isActive: true, stores: { $size: 0 } }).distinct('_id');
   await notify(staff, 'admin', 'Refund requested', `Rs ${created.amount / 100}`, created.order);
-  ok(res, created, 201);
+  const ticket = await openRefundTicket(created, req.user._id);
+  ok(res, { ...created.toObject(), ticket: ticket?._id }, 201);
 }

@@ -64,7 +64,7 @@ export function Overview({ onPaid }) {
         {!a.bills.length && <p className="text-sm text-stone-500">Nothing to pay.</p>}
         <div className="divide-y divide-stone-100">
           {a.bills.map((b) => (
-            <Link key={b.order} href={`/orders/${b.order}`} className="flex items-center justify-between gap-3 py-3 text-sm">
+            <Link key={b.order} href={`/vendor/orders/${b.order}`} className="flex items-center justify-between gap-3 py-3 text-sm">
               <span className="min-w-0">
                 <span className="block truncate font-semibold text-stone-800">{b.number}</span>
                 <span className={`text-xs ${b.overdue ? 'font-bold text-red-600' : 'text-stone-500'}`}>
@@ -120,7 +120,7 @@ export function Orders({ onReorder }) {
       {rows.map((o) => (
         <div key={o._id} className={`${CARD} text-sm`}>
           <div className="flex items-start justify-between gap-3">
-            <Link href={`/orders/${o._id}`} className="min-w-0">
+            <Link href={`/vendor/orders/${o._id}`} className="min-w-0">
               <span className="block truncate font-bold text-stone-900">{o.number}</span>
               <span className="text-xs text-stone-500">{date(o.createdAt)}{o.poNumber && ` · PO ${o.poNumber}`} · <span className="capitalize">{label(o.status)}</span>{o.paymentMethod === 'credit' && ' · On credit'}</span>
             </Link>
@@ -132,7 +132,7 @@ export function Orders({ onReorder }) {
             {o.hasInvoice
               ? <button onClick={() => invoice(o._id)} className="flex items-center gap-1 rounded-lg border border-stone-200 px-3 py-2 font-bold text-stone-700"><FileText className="h-4 w-4" /> {o.invoiceNumber || 'Invoice'}</button>
               : o.status !== 'cancelled' && <span className="self-center text-xs text-stone-400">Invoice after delivery</span>}
-            {['pending_payment', 'placed', 'accepted'].includes(o.status) && <Link href={`/orders/${o._id}?cancel=1`} className="rounded-lg px-3 py-2 font-bold text-red-600 hover:bg-red-50">Cancel order</Link>}
+            {['pending_payment', 'placed', 'accepted'].includes(o.status) && <Link href={`/vendor/orders/${o._id}?cancel=1`} className="rounded-lg px-3 py-2 font-bold text-red-600 hover:bg-red-50">Cancel order</Link>}
           </div>
         </div>
       ))}
@@ -203,7 +203,7 @@ export function Profile() {
       <dl className="divide-y divide-stone-100">
         {rows.map(([k, v]) => <div key={k} className="flex justify-between gap-4 py-2.5"><dt className="text-stone-500">{k}</dt><dd className="text-right font-semibold text-stone-800">{v || '—'}</dd></div>)}
       </dl>
-      <Link href="/account/support" className="mt-3 inline-block font-bold text-green-700">Ask us to change these details</Link>
+      <Link href="/vendor/support" className="mt-3 inline-block font-bold text-green-700">Ask us to change these details</Link>
     </div>
   );
 }

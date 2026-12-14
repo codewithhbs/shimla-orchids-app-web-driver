@@ -28,12 +28,34 @@ const partyCols = [
 ];
 const activeFilter = [{ key: 'isActive', label: 'All status', options: [{ value: 'true', label: 'Active' }, { value: 'false', label: 'Inactive' }] }];
 
+const blockedFilter = { key: 'blocked', label: 'All vendors', options: [{ value: 'true', label: 'Blocked' }] };
+
+// Portal access of a bulk vendor. Website registrations are approved automatically
+function Access({ vendor: v, reload }) {
+  const { can } = useAuth();
+  const [busy, setBusy] = useState(false);
+  if (!v.bulkEnabled && !v.selfRegistered && !v.blocked) return '—';
+  const blocked = v.blocked || v.approval === 'rejected' || !v.bulkEnabled || !v.isActive;
+  const toggle = async () => {
+    if (!blocked && !window.confirm(`Block ${v.name}? They will not be able to order.`)) return;
+    setBusy(true);
+    try { await post(`/vendors/${v._id}/block`, { blocked: !blocked }); toast.success(blocked ? 'Vendor unblocked' : 'Vendor blocked'); reload(); }
+    catch (e) { toast.error(errMsg(e)); } finally { setBusy(false); }
+  };
+  return (
+    <div className="flex items-center gap-2">
+      <span className={`text-xs font-semibold ${blocked ? 'text-red-600' : 'text-brand-700'}`}>{blocked ? 'Blocked' : 'Allowed'}</span>
+      {can('vendors.write') && <button className={`btn-ghost px-3 py-1.5 text-xs ${blocked ? '' : 'text-red-600'}`} disabled={busy} onClick={toggle}>{blocked ? 'Unblock' : 'Block'}</button>}
+    </div>
+  );
+}
+
 export function Vendors() {
   const [account, setAccount] = useState(null);
   return (
     <>
     <ResourcePage title="Vendors" subtitle="Sellers whose products you list. Commission is used in settlement report." endpoint="/vendors" perm="vendors" itemName="vendor" createLabel="Add vendor"
-      defaults={{ isActive: true, commissionPercent: 0, bulkEnabled: false, bulkDiscountPercent: 0, minBulkOrder: 0, creditLimit: 0, creditDays: 15 }} filters={activeFilter}
+      defaults={{ isActive: true, commissionPercent: 0, bulkEnabled: false, bulkDiscountPercent: 0, minBulkOrder: 0, creditLimit: 0, creditDays: 15 }} filters={[blockedFilter, ...activeFilter]}
       fields={[...party.slice(0, 5), { name: 'commissionPercent', label: 'Commission %', type: 'number', min: 0, max: 100 },
         { name: 'bulkEnabled', label: 'Bulk ordering', type: 'switch', switchLabel: 'Can log in on website (with this mobile) and place bulk orders', full: true },
         { name: 'bulkDiscountPercent', label: 'Bulk discount %', type: 'number', min: 0, max: 90 },
@@ -42,7 +64,7 @@ export function Vendors() {
         { name: 'creditDays', label: 'Credit days after delivery', type: 'number', min: 0, max: 180 },
         ...party.slice(5)]}
       rowActions={(r) => (r.bulkEnabled || r.creditLimit > 0) && <button title="Credit account" className="icon-btn hover:text-brand-700" onClick={() => setAccount(r)}><BookOpen className="h-4 w-4" /></button>}
-      columns={[...partyCols, { label: 'Commission', render: (r) => `${r.commissionPercent || 0}%` }, { label: 'Bulk', render: (r) => (r.bulkEnabled ? `Yes · ${r.bulkDiscountPercent || 0}% off` : '—') }, { label: 'Status', render: (r) => <Active v={r.isActive} /> }]} />
+      columns={[...partyCols, { label: 'Commission', render: (r) => `${r.commissionPercent || 0}%` }, { label: 'Bulk', render: (r) => (r.bulkEnabled ? `Yes · ${r.bulkDiscountPercent || 0}% off` : '—') }, { label: 'Vendor login', render: (r, reload) => <Access vendor={r} reload={reload} /> }, { label: 'Status', render: (r) => <Active v={r.isActive} /> }]} />
     <VendorAccount vendor={account} onClose={() => setAccount(null)} />
     </>
   );

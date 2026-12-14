@@ -70,6 +70,7 @@ router.get('/me/recently-bought', me, catalog.recentlyBought);
 // Bulk orders (approved vendors only)
 const bulk = [...me, vendor.onlyVendor];
 router.get('/me/vendor-status', me, vendor.status);
+router.post('/me/vendor-register', me, limiter('vendor-register', 5, 60000), body(vendor.schemas.register), vendor.register);
 router.get('/vendor/me', bulk, vendor.me);
 router.get('/vendor/account', bulk, vendor.account);
 router.get('/vendor/orders', bulk, vendor.orders);
@@ -85,11 +86,11 @@ router.patch('/addresses/:id', me, body(address.schemas.update), address.update)
 router.delete('/addresses/:id', me, address.remove);
 
 router.get('/cart', me, cart.get);
-router.put('/cart/items', me, body(cart.schemas.item), cart.setItem);
+router.put('/cart/items', me, vendor.retailOnly, body(cart.schemas.item), cart.setItem);
 router.delete('/cart', me, cart.clear);
-router.post('/checkout/quote', me, body(cart.schemas.quote), cart.checkoutQuote);
+router.post('/checkout/quote', me, vendor.retailOnly, body(cart.schemas.quote), cart.checkoutQuote);
 
-router.post('/orders', me, body(order.schemas.create), order.create);
+router.post('/orders', me, vendor.retailOnly, body(order.schemas.create), order.create);
 router.get('/orders', me, order.list);
 router.get('/orders/:id', me, order.get);
 router.get('/orders/:id/track', me, order.track);
@@ -112,7 +113,7 @@ router.post('/me/avatar', me, imageUpload.single('file'), extras.avatar);
 router.get('/tickets', me, support.list);
 router.post('/tickets', me, body(support.schemas.create), support.create);
 router.get('/tickets/:id', me, support.get);
-router.post('/tickets/:id/reply', me, body(support.schemas.reply), support.reply);
+router.post('/tickets/:id/reply', me, imageUpload.single('file'), body(support.schemas.reply), support.reply);
 router.get('/notifications', me, support.notifications);
 router.post('/notifications/read-all', me, support.readAll);
 router.delete('/notifications/:id', me, support.removeNotification);

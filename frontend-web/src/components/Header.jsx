@@ -36,7 +36,7 @@ function Count({ value, className = '' }) {
 }
 
 export default function Header({ categories = [] }) {
-  const { site, user, isVendor, setAuthOpen, location, setLocOpen, count, cart, unread, logout } = useApp();
+  const { site, user, setAuthOpen, location, setLocOpen, count, cart, unread, logout } = useApp();
   const [menu, setMenu] = useState(false);
   const [acct, setAcct] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -78,7 +78,6 @@ export default function Header({ categories = [] }) {
     ...categories.slice(0, 5).map((c) => ({ href: `/products?category=${encodeURIComponent(c.slug)}`, label: c.name, icon: categoryIcon(c.name) })),
     // { href: '/blog', label: 'Blog', icon: Newspaper },
     // { href: '/delivery-partner', label: 'Become a partner', icon: Bike },
-    ...(isVendor ? [{ href: '/vendor', label: 'Bulk orders', icon: Store }] : []),
     { href: '/contact', label: 'Contact', icon: Mail },
   ];
 
@@ -86,6 +85,7 @@ export default function Header({ categories = [] }) {
     { href: '/', label: 'Home', icon: Home },
     ...nav,
     ...(user ? [{ href: '/orders', label: 'My orders', icon: Package }, { href: '/account', label: 'My account', icon: User }] : []),
+    { href: '/vendor', label: 'Become a vendor', icon: Store },
     { href: '/faqs', label: 'FAQs', icon: CircleHelp },
   ];
 
@@ -148,7 +148,7 @@ export default function Header({ categories = [] }) {
                 </button>
                 {acct && (
                   <div className="absolute right-0 top-14 w-60 overflow-hidden rounded-2xl border border-brand-700/10 bg-white py-2 shadow-2xl shadow-brand-900/15">
-                    {[...(isVendor ? [['/vendor', 'Vendor portal', Store]] : []), ...ACCOUNT_LINKS].map(([href, label, I]) => (
+                    {[...ACCOUNT_LINKS, ['/vendor', 'Become a vendor', Store]].map(([href, label, I]) => (
                       <Link key={href} href={href} onClick={() => setAcct(false)} className="flex items-center gap-3 px-4 py-2.5 text-sm text-stone-700 hover:bg-brand-50 hover:text-brand-800">
                         <I className="h-4 w-4 text-brand-600" />{label}
                       </Link>

@@ -12,6 +12,8 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { UNITS } from '../lib/labels.js';
 import ProductBadges from '../components/ProductBadges.jsx';
 import ProductTags from '../components/ProductTags.jsx';
+import VendorPacks from '../components/VendorPacks.jsx';
+import { rupees } from '../lib/format.js';
 
 const categoryFields = [
   { name: 'name', label: 'Name', required: true },
@@ -197,6 +199,7 @@ const variantFields = [
   { name: 'unit', label: 'Unit', type: 'select', options: UNITS, required: true },
   { name: 'quantity', label: 'Quantity (in unit)', type: 'number', required: true },
   { name: 'isActive', label: 'Active', type: 'switch' },
+  { name: 'vendorPacks', label: 'Vendor units & rates (bulk portal only)', type: 'custom', full: true, render: (p) => <VendorPacks {...p} /> },
 ];
 
 export function ProductEdit() {
@@ -228,9 +231,11 @@ export function ProductEdit() {
     try { await patch(`/products/${id}`, productBody(form)); toast.success('Product saved'); } catch (e) { toast.error(errMsg(e)); } finally { setBusy(false); }
   };
   const saveVariant = async () => {
+    const vendorPacks = (vForm.vendorPacks || []).map((k) => ({ ...k, label: k.label.trim(), size: Number(k.size), minQty: Number(k.minQty) || 1 }));
+    if (vendorPacks.some((k) => !k.label || !Number.isInteger(k.size) || k.size < 1 || !(k.price >= 100))) return toast.error('Each vendor unit needs a name, whole number size and price (₹1 or more)');
     setBusy(true);
     try {
-      const body = { product: id, label: vForm.label, sku: vForm.sku, unit: vForm.unit, quantity: vForm.quantity, isActive: vForm.isActive };
+      const body = { vendorPacks, product: id, label: vForm.label, sku: vForm.sku, unit: vForm.unit, quantity: vForm.quantity, isActive: vForm.isActive };
       if (vForm._id) await patch(`/variants/${vForm._id}`, body); else await post('/variants', body);
       toast.success('Variant saved'); setVForm(null); load();
     } catch (e) { toast.error(errMsg(e)); } finally { setBusy(false); }
@@ -256,7 +261,7 @@ export function ProductEdit() {
             <ul className="divide-y divide-stone-100">
               {variants.map((v) => (
                 <li key={v._id} className="flex items-center gap-3 px-5 py-3">
-                  <div className="flex-1"><p className={`font-semibold ${v.isActive ? '' : 'text-stone-400 line-through'}`}>{v.label}</p><p className="text-xs text-stone-500">{v.sku} · {v.quantity} {v.unit}</p></div>
+                  <div className="flex-1"><p className={`font-semibold ${v.isActive ? '' : 'text-stone-400 line-through'}`}>{v.label}</p><p className="text-xs text-stone-500">{v.sku} · {v.quantity} {v.unit}</p>{v.vendorPacks?.length > 0 && <p className="text-xs font-semibold text-brand-700">Vendor: {v.vendorPacks.map((k) => `${k.label} ${rupees(k.price)}`).join(', ')}</p>}</div>
                   <Link to={`/inventory?variant=${v._id}`} className="text-xs font-semibold text-brand-700 hover:underline">Stock</Link>
                   {write && <><button className="icon-btn" onClick={() => setVForm({ ...v })}><Pencil className="h-4 w-4" /></button><button className="icon-btn hover:text-red-600" onClick={() => setRemoving(v)}><Trash2 className="h-4 w-4" /></button></>}
                 </li>

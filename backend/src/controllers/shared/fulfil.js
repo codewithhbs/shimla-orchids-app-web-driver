@@ -7,12 +7,13 @@ import { getSetting } from './checkout.js';
 // Used by both admin and driver. Must run inside a transaction
 export async function completeDelivery(order, delivery, actorId, session) {
   for (const item of order.items) {
+    const units = item.quantity * (item.packSize || 1);
     const stock = await Inventory.findOneAndUpdate(
-      { store: order.store, variant: item.variant, reserved: { $gte: item.quantity }, stock: { $gte: item.quantity } },
-      { $inc: { stock: -item.quantity, reserved: -item.quantity } }, { returnDocument: 'after', session },
+      { store: order.store, variant: item.variant, reserved: { $gte: units }, stock: { $gte: units } },
+      { $inc: { stock: -units, reserved: -units } }, { returnDocument: 'after', session },
     );
     if (!stock) throw new ApiError(409, `Stock mismatch for ${item.name || item.variant}`);
-    await StockMovement.create([{ inventory: stock._id, type: 'sale', quantity: -item.quantity, order: order._id, by: actorId }], { session });
+    await StockMovement.create([{ inventory: stock._id, type: 'sale', quantity: -units, order: order._id, by: actorId }], { session });
   }
   Object.assign(delivery, { status: 'delivered', deliveredAt: new Date() });
   if (order.paymentMethod === 'cod') {

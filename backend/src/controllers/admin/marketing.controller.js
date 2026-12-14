@@ -7,6 +7,7 @@ import { ApiError } from '../../utils/ApiError.js';
 import { crud } from './_crud.js';
 import { audit, notify, emit } from './_helpers.js';
 import { queues } from '../../queues/index.js';
+import { buildMessage } from '../shared/ticket.js';
 
 export const coupons = crud(Coupon, {
   fields: ['code', 'type', 'value', 'maxDiscount', 'minOrder', 'categories', 'stores', 'usageLimit', 'perUserLimit', 'startsAt', 'endsAt', 'isActive', 'title', 'description', 'isPublic'],
@@ -60,7 +61,7 @@ export const reviews = crud(Review, { fields: [], filters: ['product', 'rating',
 const ticketBase = crud(SupportTicket, { fields: [], filters: ['status', 'user'], search: ['subject'], populate: 'user order messages.sender' });
 
 export const schemas = {
-  reply: z.object({ text: z.string().trim().min(1).max(2000) }),
+  reply: z.object({ text: z.string().trim().max(2000).optional(), replyTo: z.string().regex(/^[a-f\d]{24}$/i).optional() }),
   ticketStatus: z.object({ status: z.enum(['open', 'in_progress', 'closed']) }),
   broadcast: z.object({
     title: z.string().trim().min(1).max(100),
@@ -84,7 +85,7 @@ export const tickets = {
   reply: async (req, res) => {
     const ticket = await findTicket(req);
     if (ticket.status === 'closed') throw new ApiError(409, 'Ticket is closed');
-    ticket.messages.push({ sender: req.user._id, text: req.valid.body.text });
+    ticket.messages.push(await buildMessage(ticket, req));
     ticket.status = 'in_progress';
     await ticket.save();
     emit(`user:${ticket.user}`, 'ticket:reply', { ticketId: ticket.id });

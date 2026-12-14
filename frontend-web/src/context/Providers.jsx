@@ -19,7 +19,7 @@ export default function Providers({ site, children }) {
   const [ready, setReady] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
   const afterLogin = useRef(null);
-  const [isVendor, setIsVendor] = useState(false); // approved bulk buyer: shows the "Bulk orders" button
+  const [vendor, setVendor] = useState(null); // { mobile, state: null (customer) | 'approved' | 'blocked' }
 
   /* ---------- location ---------- */
   const [location, setLocationState] = useState(null); // { label, pincode, lat, lng, store, storeName, serviceable, deliveryCharge, freeDeliveryAbove, minOrder }
@@ -42,6 +42,14 @@ export default function Providers({ site, children }) {
     try { const r = await api('/notifications', { params: { limit: 30 } }); setUnread(r.data.filter((n) => !n.readAt).length); return r.data; } catch { return null; }
   }, []);
 
+  const fetchVendor = useCallback(async (mobile) => {
+    const r = await get('/me/vendor-status').catch(() => null);
+    setVendor({ mobile, state: r?.state || null });
+    // read by the script in layout.js, so a vendor never sees a shop page even while it loads
+    if (r?.state) localStorage.setItem('so_vendor', '1');
+    else if (r) localStorage.removeItem('so_vendor');
+  }, []);
+
   // boot
   useEffect(() => {
     const l = read(LOC_KEY, null);
@@ -49,22 +57,20 @@ export default function Providers({ site, children }) {
     else if (site.location?.enabled !== false) setTimeout(() => setLocOpen(true), 900);
     (async () => {
       if (tokens.get()) {
-        try { const me = await get('/me'); setUser(me); await loadCart(true); loadUnread(); } catch { tokens.clear(); loadCart(false); }
+        try {
+          const me = await get('/me');
+          await fetchVendor(me.mobile); // known before anything renders, so vendors never see the shop
+          setUser(me); await loadCart(true); loadUnread();
+        } catch { tokens.clear(); localStorage.removeItem('so_vendor'); loadCart(false); }
       } else loadCart(false);
       setReady(true);
     })();
-    const out = () => { setUser(null); loadCart(false); };
+    const out = () => { localStorage.removeItem('so_vendor'); setUser(null); loadCart(false); };
     window.addEventListener('auth:logout', out);
     return () => window.removeEventListener('auth:logout', out);
-  }, [loadCart, loadUnread, site.location?.enabled]);
+  }, [loadCart, loadUnread, site.location?.enabled, fetchVendor]);
 
-  useEffect(() => {
-    setIsVendor(false);
-    if (!user) return undefined;
-    let live = true;
-    get('/me/vendor-status').then((r) => { if (live) setIsVendor(Boolean(r?.isVendor)); }).catch(() => {});
-    return () => { live = false; };
-  }, [user?.mobile]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (user && vendor?.mobile !== user.mobile) fetchVendor(user.mobile); }, [user?.mobile]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const unreadRef = useRef(0);
   useEffect(() => { unreadRef.current = unread; }, [unread]);
@@ -110,6 +116,7 @@ export default function Providers({ site, children }) {
 
   const onLoggedIn = useCallback(async ({ user: u, accessToken, refreshToken }) => {
     tokens.set({ accessToken, refreshToken });
+    await fetchVendor(u.mobile);
     setUser(u);
     setAuthOpen(false);
     // merge guest cart
@@ -124,11 +131,11 @@ export default function Providers({ site, children }) {
     const c = read(CONSENT_KEY, null);
     if (c) api('/location-consent', { method: 'POST', body: c }).catch(() => {});
     const fn = afterLogin.current; afterLogin.current = null; fn?.();
-  }, [loadCart, loadUnread, location?.store]);
+  }, [loadCart, loadUnread, location?.store, fetchVendor]);
 
   const logout = useCallback(async () => {
     try { await post('/auth/logout', {}); } catch { /* ignore */ }
-    tokens.clear(); setUser(null); setUnread(0); loadCart(false);
+    tokens.clear(); localStorage.removeItem('so_vendor'); setUser(null); setUnread(0); loadCart(false);
     toast.success('Logged out');
   }, [loadCart]);
 
@@ -166,12 +173,18 @@ export default function Providers({ site, children }) {
 
   const count = cart.items.reduce((s, i) => s + i.quantity, 0);
 
+  const vendorState = user && vendor?.mobile === user.mobile ? vendor.state : user ? undefined : null; // undefined = still checking
+  const isVendor = Boolean(vendorState);
+  const ordersPath = isVendor ? '/vendor/orders' : '/orders';
+  const supportPath = isVendor ? '/vendor/support' : '/account/support';
+  const refreshVendor = useCallback(() => (user ? fetchVendor(user.mobile) : null), [user, fetchVendor]);
+
   const value = useMemo(() => ({
-    site, user, setUser, isVendor, ready, authOpen, setAuthOpen, requireLogin, onLoggedIn, logout,
+    site, user, setUser, ordersPath, supportPath, isVendor, vendorState, refreshVendor, ready, authOpen, setAuthOpen, requireLogin, onLoggedIn, logout,
     location, setLocation, locOpen, setLocOpen, logConsent,
     cart, count, qtyOf, setQty, clearCart, reloadCart: () => loadCart(Boolean(user)),
     unread, setUnread, loadUnread,
-  }), [site, user, isVendor, ready, authOpen, requireLogin, onLoggedIn, logout, location, setLocation, locOpen, logConsent, cart, count, qtyOf, setQty, clearCart, loadCart, unread, loadUnread]);
+  }), [site, user, ordersPath, supportPath, isVendor, vendorState, refreshVendor, ready, authOpen, requireLogin, onLoggedIn, logout, location, setLocation, locOpen, logConsent, cart, count, qtyOf, setQty, clearCart, loadCart, unread, loadUnread]);
 
   return (
     <Ctx.Provider value={value}>

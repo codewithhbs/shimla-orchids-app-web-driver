@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
 import { ArrowLeft, Bike, Leaf, ShieldCheck, Smartphone, KeyRound, UserRound } from 'lucide-react';
 import { useApp } from '@/context/Providers';
@@ -26,13 +27,16 @@ export default function AuthModal() {
   const [busy, setBusy] = useState(false);
   const [wait, setWait] = useState(0);
   const [profile, setProfile] = useState({ name: '', email: '' });
+  const [role, setRole] = useState('customer');
+  const router = useRouter();
+  const portal = usePathname().startsWith('/vendor');
   const pending = useRef(null);
   const otpRef = useRef(null);
   const boxesRef = useRef(null);
   const bodyRef = useRef(null);
   const verifying = useRef(false);
 
-  useEffect(() => { if (authOpen) { setStep('mobile'); setOtp(''); } }, [authOpen]);
+  useEffect(() => { if (authOpen) { setStep('mobile'); setOtp(''); setRole(portal ? 'vendor' : 'customer'); } }, [authOpen]);
   useEffect(() => { if (wait <= 0) return undefined; const t = setTimeout(() => setWait(wait - 1), 1000); return () => clearTimeout(t); }, [wait]);
   useEffect(() => {
     if (motionOk()) bodyRef.current?.animate?.([{ opacity: 0, transform: 'translateX(24px)' }, { opacity: 1, transform: 'translateX(0)' }], { duration: 280, easing: 'ease-out' });
@@ -104,6 +108,7 @@ export default function AuthModal() {
       await onLoggedIn({ ...pending.current, user: u });
       setUser(u);
       toast.success('Account created 🎉');
+      if (role === 'vendor') router.push('/vendor');
     } catch (err) {
       toast.error(err.message);
     } finally {
@@ -127,7 +132,7 @@ export default function AuthModal() {
             <StepIcon className="h-7 w-7" />
           </span>
           <h2 className="mt-3 text-xl font-extrabold text-stone-900 sm:text-2xl">{title(site?.brand?.name)}</h2>
-          {step === 'mobile' && (
+          {step === 'mobile' && !portal && (
             <div className="mt-3 flex flex-wrap justify-center gap-1.5 text-[11px] font-bold text-stone-600">
               {[[Bike, '15 min delivery'], [Leaf, 'Farm fresh'], [ShieldCheck, 'Quality checked']].map(([I, t]) => (
                 <span key={t} className="flex items-center gap-1 rounded-full bg-white px-2.5 py-1">
@@ -181,12 +186,21 @@ export default function AuthModal() {
           {step === 'profile' && (
             <form onSubmit={saveProfile}>
               <p className="text-center text-sm text-stone-500">Tell us your name to finish signing up</p>
+              <p id="auth-role" className="mb-1 mt-4 text-sm font-bold text-stone-700">I am a</p>
+              <div role="radiogroup" aria-labelledby="auth-role" className="grid grid-cols-2 gap-2">
+                {[['customer', 'Customer', 'Shop for home'], ['vendor', 'Vendor', 'Buy in bulk']].map(([key, label, hint]) => (
+                  <button key={key} type="button" role="radio" aria-checked={role === key} onClick={() => setRole(key)} className={`rounded-xl border p-3 text-left transition ${role === key ? 'border-green-600 bg-green-50' : 'border-stone-200'}`}>
+                    <span className="block text-sm font-bold text-stone-900">{label}</span>
+                    <span className="block text-xs text-stone-500">{hint}</span>
+                  </button>
+                ))}
+              </div>
               <label htmlFor="auth-name" className="mb-1 mt-4 block text-sm font-bold text-stone-700">Full name</label>
               <input id="auth-name" autoFocus autoComplete="name" className={FIELD} value={profile.name} onChange={(e) => setProfile({ ...profile, name: e.target.value })} placeholder="Your name" />
               <label htmlFor="auth-email" className="mb-1 mt-3 block text-sm font-bold text-stone-700">Email (optional)</label>
               <input id="auth-email" type="email" autoComplete="email" className={FIELD} value={profile.email} onChange={(e) => setProfile({ ...profile, email: e.target.value })} placeholder="you@example.com" />
               <button className={BTN} disabled={busy || profile.name.trim().length < 2}>
-                {busy && <Spinner className="h-4 w-4" />} Create account
+                {busy && <Spinner className="h-4 w-4" />} {role === 'vendor' ? 'Continue as vendor' : 'Create account'}
               </button>
             </form>
           )}

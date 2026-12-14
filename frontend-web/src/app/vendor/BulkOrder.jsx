@@ -21,7 +21,8 @@ export default function BulkOrder({ vendor, initialLines }) {
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
-  const [lines, setLines] = useState(initialLines || {}); // variant -> { name, label, price, quantity, stock }
+  const [lines, setLines] = useState(initialLines || {}); // variant -> { name, label, price, quantity, pack }
+  const [units, setUnits] = useState({}); // variant -> chosen bulk unit id
   const [quote, setQuote] = useState(null);
   const [quoteErr, setQuoteErr] = useState('');
   const [slots, setSlots] = useState([]);
@@ -50,7 +51,7 @@ export default function BulkOrder({ vendor, initialLines }) {
     return () => { live = false; clearTimeout(t); };
   }, [address, q, page]);
 
-  const items = Object.entries(lines).map(([variant, l]) => ({ variant, quantity: l.quantity }));
+  const items = Object.entries(lines).map(([variant, l]) => ({ variant, pack: l.pack, quantity: l.quantity }));
   const key = JSON.stringify(items);
 
   useEffect(() => {
@@ -73,14 +74,21 @@ export default function BulkOrder({ vendor, initialLines }) {
       .catch(() => setSlots([]));
   }, [quote?.store]);
 
-  const setLine = (p, v, raw) => {
-    const quantity = Math.min(Math.max(Math.floor(Number(raw) || 0), 0), v.available);
+  const unitOf = (v) => v.packs.find((k) => k._id === (lines[v._id]?.pack || units[v._id])) || v.packs[0];
+
+  const setLine = (p, v, k, raw) => {
+    const quantity = Math.min(Math.max(Math.floor(Number(raw) || 0), 0), k.available);
     setLines((old) => {
       const next = { ...old };
-      if (quantity) next[v._id] = { name: p.name, label: v.label, price: v.price, quantity };
+      if (quantity) next[v._id] = { name: p.name, label: k.label, price: k.price, quantity, pack: k._id };
       else delete next[v._id];
       return next;
     });
+  };
+
+  const setUnit = (p, v, id) => {
+    setUnits((u) => ({ ...u, [v._id]: id }));
+    if (lines[v._id]) setLine(p, v, v.packs.find((k) => k._id === id), lines[v._id].quantity);
   };
 
   const place = async () => {
@@ -93,7 +101,7 @@ export default function BulkOrder({ vendor, initialLines }) {
           .catch((e) => toast.error(e.message));
       }
       else toast.success('Bulk order placed!');
-      router.push(`/orders/${res.order._id}`);
+      router.push(`/vendor/orders/${res.order._id}`);
     } catch (e) {
       toast.error(e.message);
       setPlacing(false);
@@ -124,17 +132,25 @@ export default function BulkOrder({ vendor, initialLines }) {
 
           <div className={`${CARD} divide-y divide-stone-100 !py-0`}>
             {!products.length && <p className="py-8 text-center text-sm text-stone-500">{loading ? 'Loading…' : address ? 'No products found' : 'Add a delivery address to see products'}</p>}
-            {products.flatMap((p) => p.variants.map((v) => (
-              <div key={v._id} className="flex items-center gap-3 py-3">
-                <span className="h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-stone-50">{img(p.images?.[0]) && <img src={img(p.images[0])} alt="" className="h-full w-full object-cover" />}</span>
-                <span className="min-w-0 flex-1 text-sm">
-                  <span className="block truncate font-semibold text-stone-800">{p.name}</span>
-                  {p.badges?.length > 0 && <span className="block text-[11px] font-bold text-green-700">{p.badges.join(' · ')}</span>}
-                  <span className="block text-xs text-stone-500">{v.label} · {rupees(v.price)} · {v.available ? `${v.available} in stock` : 'Out of stock'}</span>
-                </span>
-                <input type="number" inputMode="numeric" min="0" max={v.available} disabled={!v.available} value={lines[v._id]?.quantity || ''} onChange={(e) => setLine(p, v, e.target.value)} placeholder="Qty" aria-label={`Quantity of ${p.name} ${v.label}`} className="w-20 rounded-lg border border-stone-200 p-2 text-center text-sm outline-none focus:border-green-600" />
-              </div>
-            )))}
+            {products.flatMap((p) => p.variants.map((v) => {
+              const k = unitOf(v);
+              return (
+                <div key={v._id} className="flex flex-wrap items-center gap-3 py-3">
+                  <span className="h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-stone-50">{img(p.images?.[0]) && <img src={img(p.images[0])} alt="" className="h-full w-full object-cover" />}</span>
+                  <span className="min-w-0 flex-1 text-sm">
+                    <span className="block truncate font-semibold text-stone-800">{p.name} <span className="font-normal text-stone-400">{v.label}</span></span>
+                    {p.badges?.length > 0 && <span className="block text-[11px] font-bold text-green-700">{p.badges.join(' · ')}</span>}
+                    <span className="block text-xs text-stone-500">{rupees(k.price)} per {k.label} · {k.available ? `${k.available} available` : 'Out of stock'}{k.minQty > 1 && ` · min ${k.minQty}`}</span>
+                  </span>
+                  <span className="ml-auto flex gap-2">
+                    <select aria-label={`Unit for ${p.name} ${v.label}`} value={k._id} onChange={(e) => setUnit(p, v, e.target.value)} className="max-w-36 rounded-lg border border-stone-200 bg-white p-2 text-sm outline-none focus:border-green-600">
+                      {v.packs.map((x) => <option key={x._id} value={x._id}>{x.label}</option>)}
+                    </select>
+                    <input type="number" inputMode="numeric" min="0" max={k.available} disabled={!k.available} value={lines[v._id]?.quantity || ''} onChange={(e) => setLine(p, v, k, e.target.value)} placeholder="Qty" aria-label={`Quantity of ${p.name} ${v.label}`} className="w-20 rounded-lg border border-stone-200 p-2 text-center text-sm outline-none focus:border-green-600" />
+                  </span>
+                </div>
+              );
+            }))}
           </div>
           {page * 30 < total && <button onClick={() => setPage(page + 1)} className="w-full rounded-xl border border-stone-200 py-3 text-sm font-bold text-stone-600">Load more</button>}
         </div>

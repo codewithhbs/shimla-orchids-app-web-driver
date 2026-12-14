@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { Send, Star } from 'lucide-react';
+import { ImagePlus, Reply, Send, Star, X } from 'lucide-react';
 import ResourcePage from '../components/ResourcePage.jsx';
 import { StatusPill, When, Person } from '../components/cells.jsx';
 import { Drawer, PageLoader, Spinner } from '../components/ui.jsx';
@@ -36,15 +36,23 @@ function TicketDrawer({ id, onClose }) {
   const t = useFetch(id ? `/tickets/${id}` : null);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
+  const [file, setFile] = useState(null);
+  const [replyTo, setReplyTo] = useState(null);
+  const fileRef = useRef(null);
   const d = t.data;
+  const close = () => { setText(''); setFile(null); setReplyTo(null); onClose(); };
   const reply = async () => {
-    if (!text.trim()) return;
+    if (!text.trim() && !file) return;
     setBusy(true);
-    try { await post(`/tickets/${id}/reply`, { text }); setText(''); t.reload(); } catch (e) { toast.error(errMsg(e)); } finally { setBusy(false); }
+    const body = new FormData();
+    if (text.trim()) body.append('text', text.trim());
+    if (replyTo) body.append('replyTo', replyTo._id);
+    if (file) body.append('file', file);
+    try { await post(`/tickets/${id}/reply`, body); setText(''); setFile(null); setReplyTo(null); t.reload(); } catch (e) { toast.error(errMsg(e)); } finally { setBusy(false); }
   };
   const setStatus = async (status) => { try { await patch(`/tickets/${id}/status`, { status }); t.reload(); } catch (e) { toast.error(errMsg(e)); } };
   return (
-    <Drawer open={Boolean(id)} onClose={onClose} title={d?.subject || 'Ticket'}>
+    <Drawer open={Boolean(id)} onClose={close} title={d?.subject || 'Ticket'}>
       {!d || d._id !== id ? <PageLoader /> : (
         <div className="flex h-full flex-col">
           <div className="mb-4 flex items-center justify-between">
@@ -54,20 +62,30 @@ function TicketDrawer({ id, onClose }) {
           <div className="flex-1 space-y-3">
             {d.messages.map((m) => {
               const mine = m.sender?._id !== d.user?._id;
+              const quoted = m.replyTo && d.messages.find((x) => x._id === m.replyTo);
               return (
-                <div key={m._id} className={`flex ${mine ? 'justify-end' : ''}`}>
+                <div key={m._id} className={`flex items-center gap-2 ${mine ? 'flex-row-reverse' : ''}`}>
                   <div className={`max-w-[80%] rounded-2xl px-4 py-2.5 text-sm ${mine ? 'rounded-br-sm bg-brand-700 text-white' : 'rounded-bl-sm bg-stone-100'}`}>
-                    <p className="whitespace-pre-wrap">{m.text}</p>
+                    {quoted && <p className={`mb-1.5 line-clamp-2 rounded-lg border-l-4 px-2 py-1 text-xs ${mine ? 'border-brand-100 bg-white/15' : 'border-brand-700 bg-white'}`}>{quoted.text}</p>}
+                    {m.image && <a href={m.image} target="_blank" rel="noreferrer"><img src={m.image} alt="Attachment" className="mb-1 max-h-60 rounded-xl" /></a>}
+                    <p className="whitespace-pre-wrap break-words">{m.text}</p>
                     <p className={`mt-1 text-[10px] ${mine ? 'text-brand-100' : 'text-stone-400'}`}>{mine ? (m.sender?.name || user?.name) : 'Customer'} · {dateTime(m.at)}</p>
                   </div>
+                  {can('support.write') && d.status !== 'closed' && <button type="button" className="icon-btn shrink-0" aria-label="Reply to this message" onClick={() => setReplyTo(m)}><Reply className="h-4 w-4" /></button>}
                 </div>
               );
             })}
           </div>
           {can('support.write') && d.status !== 'closed' && (
-            <div className="sticky bottom-0 mt-4 flex gap-2 bg-white pt-2">
-              <textarea rows={2} className="input" placeholder="Type reply…" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) reply(); }} />
-              <button className="btn-primary" disabled={busy} onClick={reply}>{busy ? <Spinner className="h-4 w-4 text-white" /> : <Send className="h-4 w-4" />}</button>
+            <div className="sticky bottom-0 mt-4 space-y-2 bg-white pt-2">
+              {replyTo && <div className="flex items-center gap-2 rounded-lg border-l-4 border-brand-700 bg-stone-100 px-3 py-1.5 text-xs"><span className="min-w-0 flex-1 truncate">{replyTo.text}</span><button type="button" aria-label="Cancel reply" onClick={() => setReplyTo(null)}><X className="h-4 w-4" /></button></div>}
+              {file && <div className="flex items-center gap-2 rounded-lg bg-stone-100 px-3 py-1.5 text-xs"><span className="min-w-0 flex-1 truncate">📷 {file.name}</span><button type="button" aria-label="Remove photo" onClick={() => setFile(null)}><X className="h-4 w-4" /></button></div>}
+              <div className="flex gap-2">
+                <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => { setFile(e.target.files?.[0] || null); e.target.value = ''; }} />
+                <button type="button" className="btn-ghost" aria-label="Attach photo" onClick={() => fileRef.current?.click()}><ImagePlus className="h-4 w-4" /></button>
+                <textarea rows={2} className="input" placeholder="Type reply…" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) reply(); }} />
+                <button className="btn-primary" aria-label="Send" disabled={busy} onClick={reply}>{busy ? <Spinner className="h-4 w-4 text-white" /> : <Send className="h-4 w-4" />}</button>
+              </div>
             </div>
           )}
         </div>

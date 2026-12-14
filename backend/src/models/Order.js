@@ -9,7 +9,8 @@ const schema = new mongoose.Schema({
   store: ref('Store', true),
   items: [{
     variant: ref('ProductVariant', true),
-    name: String, label: String, image: String, hsn: String, taxPercent: Number, discount: Number,
+    name: String, label: String, image: String, hsn: String,
+    pack: mongoose.Schema.Types.ObjectId, packSize: { type: Number, default: 1 }, // bulk unit: stock used = quantity × packSize taxPercent: Number, discount: Number,
     price: money, quantity: { type: Number, required: true, min: 1 }, total: money,
   }],
   address: ref('Address'),

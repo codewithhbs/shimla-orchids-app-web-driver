@@ -97,7 +97,7 @@ function Timeline({ status, history = [] }) {
 }
 
 function Detail({ id }) {
-  const { site, user } = useApp();
+  const { site, user, isVendor, ordersPath, supportPath } = useApp();
   const router = useRouter();
   const params = useSearchParams();
   const [data, setData] = useState(null);
@@ -127,9 +127,9 @@ function Detail({ id }) {
   useEffect(() => {
     if (params.get('placed') && !welcomed.current) {
       welcomed.current = true;
-      router.replace(`/orders/${id}`, { scroll: false });
+      router.replace(`${ordersPath}/${id}`, { scroll: false });
     }
-  }, [params, id, router]);
+  }, [params, id, router, ordersPath]);
 
   useEffect(() => {
     const s = getSocket();
@@ -149,7 +149,7 @@ function Detail({ id }) {
     };
   }, [id, load]);
 
-  if (err && !data) return <Empty title="Order not found" text={err}><Link href="/orders" className={BTN}>My orders</Link></Empty>;
+  if (err && !data) return <Empty title="Order not found" text={err}><Link href={isVendor ? '/vendor?tab=orders' : '/orders'} className={BTN}>My orders</Link></Empty>;
   if (!data) return <PageSpinner />;
 
   const { order, refunds } = data;
@@ -302,7 +302,7 @@ function Detail({ id }) {
                 </div>
               ))}
             </div>
-            {delivered && (
+            {delivered && !isVendor && (
               <button onClick={() => setReview({ rating: 5, comment: '' })} className={`${OUTLINE} mt-2 w-full`}>
                 <Star className="h-4 w-4 fill-amber-400 text-amber-400" /> Rate this order
               </button>
@@ -346,7 +346,10 @@ function Detail({ id }) {
               </button>
             )}
             {delivered && <RefundRequest orderId={id} version={refunds?.length} onDone={load} />}
-            <Link href={`/account/support?order=${order._id}`} className={OUTLINE}><Headphones className="h-4 w-4" /> Need help with this order?</Link>
+            {delivered && order.paymentMethod === 'credit' && (
+              <Link href={`${supportPath}?order=${order._id}&subject=${encodeURIComponent(`Return request · ${order.number}`)}`} className={OUTLINE}>Request return</Link>
+            )}
+            <Link href={`${supportPath}?order=${order._id}`} className={OUTLINE}><Headphones className="h-4 w-4" /> Need help with this order?</Link>
             {canCancel && <button onClick={() => setCancelOpen(true)} className="h-12 rounded-xl text-sm font-bold text-red-600 hover:bg-red-50">Cancel order</button>}
           </div>
         </aside>
@@ -395,9 +398,10 @@ function Detail({ id }) {
 }
 
 export default function OrderView({ id }) {
+  const { isVendor } = useApp();
   return (
     <div className="container-x py-4 sm:py-8">
-      <Link href="/orders" className="mb-2 inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-green-600">
+      <Link href={isVendor ? '/vendor?tab=orders' : '/orders'} className="mb-2 inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-green-600">
         <ArrowLeft className="h-4 w-4" /> All orders
       </Link>
       <RequireLogin title="Log in to see this order"><Detail id={id} /></RequireLogin>

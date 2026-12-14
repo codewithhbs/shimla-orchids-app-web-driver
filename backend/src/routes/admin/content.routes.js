@@ -30,7 +30,7 @@ router.use('/banners', resource('marketing', m.banners));
 router.use('/hero-banners', resource('marketing', m.heroBanners));
 router.use('/reviews', resource('support', { list: m.reviews.list, get: m.reviews.get, remove: m.reviews.remove }, global));
 router.use('/tickets', resource('support', { list: m.tickets.list, get: m.tickets.get }, global));
-router.post('/tickets/:id/reply', can('support.write'), globalOnly, validate({ body: m.schemas.reply }), m.tickets.reply);
+router.post('/tickets/:id/reply', can('support.write'), globalOnly, imageUpload.single('file'), validate({ body: m.schemas.reply }), m.tickets.reply);
 router.patch('/tickets/:id/status', can('support.write'), globalOnly, validate({ body: m.schemas.ticketStatus }), m.tickets.setStatus);
 router.post('/notifications/broadcast', can('marketing.write'), globalOnly, validate({ body: m.schemas.broadcast }), m.broadcast);
 router.get('/notifications/broadcast/:id', can('marketing.write'), globalOnly, m.broadcastStatus);

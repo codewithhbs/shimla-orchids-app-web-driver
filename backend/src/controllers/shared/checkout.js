@@ -29,17 +29,21 @@ export async function resolveArea({ pincode, location }) {
 }
 
 // Prices always come from the server, in paise
-export async function priceItems(storeId, items, session = null) {
+export async function priceItems(storeId, items, session = null, vendor = null) {
   const lines = [];
-  for (const { variant, quantity } of items) {
-    const v = await ProductVariant.findOne({ _id: variant, isActive: true }).populate('product').session(session);
+  for (const { variant, quantity, pack } of items) {
+    const v = await ProductVariant.findOne({ _id: variant, isActive: true }).select(vendor ? '+vendorPacks' : '').populate('product').session(session);
     const stock = await Inventory.findOne({ store: storeId, variant, isAvailable: true }).session(session);
-    const available = Boolean(v?.product?.isActive && stock && stock.stock - stock.reserved >= quantity);
-    const price = stock?.price || 0;
+    // Vendors buy only in bulk units at bulk rates, never at the retail price
+    const unit = vendor ? v?.vendorPacks?.find((x) => String(x._id) === String(pack)) : null;
+    const packSize = unit?.size || 1;
+    const available = Boolean(v?.product?.isActive && (!vendor || unit) && stock && stock.stock - stock.reserved >= quantity * packSize);
+    const price = vendor ? unit?.price || 0 : stock?.price || 0;
     lines.push({
       variant: v?._id || variant, quantity, available, price, total: price * quantity,
-      mrp: stock?.mrp || 0, name: v?.product?.name, label: v?.label, image: v?.product?.images?.[0],
+      mrp: vendor ? 0 : stock?.mrp || 0, name: v?.product?.name, label: vendor ? unit?.label : v?.label, image: v?.product?.images?.[0],
       category: v?.product?.category, taxPercent: v?.product?.taxPercent || 0, hsn: v?.product?.hsnCode,
+      ...(unit && { pack: unit._id, packSize, minQty: unit.minQty }),
     });
   }
   return lines;
@@ -82,7 +86,9 @@ export async function discountFor(code, { storeId, userId, lines }, session = nu
 
 export async function quote({ userId, area, items, couponCode, vendor }, session = null) {
   const storeId = area.store._id;
-  const lines = await priceItems(storeId, items, session);
+  const lines = await priceItems(storeId, items, session, vendor);
+  const short = lines.find((l) => l.minQty > l.quantity);
+  if (short) throw new ApiError(422, `Minimum ${short.minQty} ${short.label} for ${short.name}`);
   const good = lines.filter((l) => l.available);
   const subtotal = good.reduce((s, l) => s + l.total, 0);
   let applied = { coupon: null, discount: 0, shares: [] };
@@ -104,7 +110,8 @@ export async function quote({ userId, area, items, couponCode, vendor }, session
 // Reserves stock, slot and coupon. Gives the reservation back on cancel
 export async function releaseOrder(order, session) {
   for (const item of order.items) {
-    const res = await Inventory.updateOne({ store: order.store, variant: item.variant, reserved: { $gte: item.quantity } }, { $inc: { reserved: -item.quantity } }, { session });
+    const units = item.quantity * (item.packSize || 1);
+    const res = await Inventory.updateOne({ store: order.store, variant: item.variant, reserved: { $gte: units } }, { $inc: { reserved: -units } }, { session });
     if (!res.modifiedCount) throw new ApiError(409, `Stock mismatch for ${item.name || item.variant}`);
   }
   if (order.slot) await DeliverySlot.updateOne({ _id: order.slot, booked: { $gt: 0 } }, { $inc: { booked: -1 } }, { session });
@@ -129,9 +136,10 @@ export async function placeOrder({ userId, address, addressId, items, slotId, co
     if (q.subtotal < q.minOrder) throw new ApiError(422, `Minimum order is Rs ${q.minOrder / 100}`);
 
     for (const l of q.lines) {
+      const units = l.quantity * (l.packSize || 1);
       const res = await Inventory.updateOne(
-        { store: storeId, variant: l.variant, $expr: { $gte: [{ $subtract: ['$stock', '$reserved'] }, l.quantity] } },
-        { $inc: { reserved: l.quantity } }, { session },
+        { store: storeId, variant: l.variant, $expr: { $gte: [{ $subtract: ['$stock', '$reserved'] }, units] } },
+        { $inc: { reserved: units } }, { session },
       );
       if (!res.modifiedCount) throw new ApiError(409, `${l.name} is out of stock`);
     }
@@ -161,7 +169,7 @@ export async function placeOrder({ userId, address, addressId, items, slotId, co
       number: `SO-${new mongoose.Types.ObjectId().toString().toUpperCase()}`,
       user: userId, store: storeId,
       ...(vendor && { channel: 'vendor', vendor: vendor._id, poNumber }),
-      items: q.lines.map(({ variant, name, label, image, price, quantity, total, taxPercent, hsn, discount }) => ({ variant, name, label, image, price, quantity, total, taxPercent, hsn, discount })),
+      items: q.lines.map(({ variant, name, label, image, price, quantity, total, taxPercent, hsn, discount, pack, packSize }) => ({ variant, name, label, image, price, quantity, total, taxPercent, hsn, discount, pack, packSize })),
       address: addressId,
       addressSnapshot: { name: address.name, mobile: address.mobile, line1: address.line1, landmark: address.landmark, state: address.state, pincode: address.pincode, location: address.location },
       coupon: q.coupon?._id, slot: slotId, deliveryTime,

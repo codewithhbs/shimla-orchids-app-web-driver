@@ -6,6 +6,7 @@ import { ok } from '../../utils/response.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { crud } from './_crud.js';
 import { audit, notify } from './_helpers.js';
+import { addRefundUpdate } from '../shared/ticket.js';
 import { requestRefund, settleRefund, pickDestination, syncPaymentStatus } from '../shared/refunds.js';
 import { refundedAmount } from '../../utils/refundMath.js';
 
@@ -36,7 +37,10 @@ export async function createRefund(req, res) {
   ok(res, refund, 201);
 }
 
-const told = (refund, status) => notify([refund.user], 'customer', 'Refund update', `Refund of Rs ${refund.amount / 100} ${status}`, refund.order, { type: 'refund', link: `/order/refund/${refund.order}` });
+const told = async (refund, status, staff) => {
+  await addRefundUpdate(refund, `Refund of Rs ${refund.amount / 100}: ${status}`, staff);
+  return notify([refund.user], 'customer', 'Refund update', `Refund of Rs ${refund.amount / 100} ${status}`, refund.order, { type: 'refund', link: `/order/refund/${refund.order}` });
+};
 
 // Approving a wallet or coupon refund pays it at once; Razorpay refunds are sent with /initiate.
 // An approved (not yet sent) Razorpay refund can still be moved to wallet or coupon
@@ -63,15 +67,15 @@ export async function decide(req, res) {
   });
   await audit(req, 'refund.decide', refund, req.valid.body);
   const done = { wallet: 'added to your wallet', coupon: `given as coupon ${refund.couponCode}` };
-  await told(refund, refund.status === 'refunded' ? done[refund.destination] : refund.status);
+  await told(refund, refund.status === 'refunded' ? done[refund.destination] : refund.status, req.user._id);
   ok(res, refund);
 }
 
-async function finish(refund, status) {
+async function finish(refund, status, staff) {
   refund.status = status;
   await refund.save();
   await syncPaymentStatus(refund.order);
-  await told(refund, status);
+  await told(refund, status, staff);
 }
 
 // Online: calls Razorpay. COD: refund manually, then use /complete
@@ -86,7 +90,7 @@ export async function initiate(req, res) {
   try {
     const result = await (await razorpay()).payments.refund(payment.razorpayPaymentId, { amount: refund.amount, notes: { refundId: refund.id } });
     refund.gatewayRefundId = result.id;
-    await finish(refund, result.status === 'processed' ? 'refunded' : 'initiated');
+    await finish(refund, result.status === 'processed' ? 'refunded' : 'initiated', req.user._id);
   } catch (err) {
     // Revert only on a clear rejection. Unknown result stays "initiated": check Razorpay
     if (err.statusCode >= 400 && err.statusCode < 500) {
@@ -103,7 +107,7 @@ export async function complete(req, res) {
   const refund = await Refund.findOne({ _id: req.params.id, destination: 'original', status: { $in: ['approved', 'initiated'] } });
   if (!refund) throw new ApiError(409, 'Refund cannot be completed');
   refund.handledBy = req.user._id;
-  await finish(refund, 'refunded');
+  await finish(refund, 'refunded', req.user._id);
   await audit(req, 'refund.complete', refund);
   ok(res, refund);
 }

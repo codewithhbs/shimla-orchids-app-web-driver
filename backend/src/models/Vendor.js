@@ -10,6 +10,9 @@ const schema = new mongoose.Schema({
   gstin: String,
   commissionPercent: { type: Number, default: 0, min: 0, max: 100 },
   isActive: { type: Boolean, default: true },
+  approval: { type: String, enum: ['pending', 'approved', 'rejected'] }, // only for self-registered vendors
+  selfRegistered: { type: Boolean, default: false },
+  blocked: { type: Boolean, default: false }, // set by admin: no ordering at all
   bulkEnabled: { type: Boolean, default: false }, // can log in on the website and place bulk orders
   bulkDiscountPercent: { type: Number, default: 0, min: 0, max: 90 },
   minBulkOrder: money, // paise

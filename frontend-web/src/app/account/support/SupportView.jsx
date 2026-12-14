@@ -1,13 +1,14 @@
 'use client';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import toast from 'react-hot-toast';
-import { Headphones, Plus, Send, ArrowLeft, Phone, Mail, MessageCircle } from 'lucide-react';
+import { Headphones, Plus, Phone, Mail, MessageCircle } from 'lucide-react';
 import { useApp } from '@/context/Providers';
 import { get, post } from '@/lib/api';
 import { getSocket } from '@/lib/socket';
-import { ago, dateTime, telHref } from '@/lib/format';
+import { ago, telHref } from '@/lib/format';
 import { PageSpinner, Empty, Spinner, Field } from '@/components/ui';
+import Chat from './Chat';
 
 const TONE = { open: 'bg-amber-50 text-amber-800', in_progress: 'bg-sky-50 text-sky-800', closed: 'bg-stone-100 text-stone-600' };
 
@@ -17,16 +18,15 @@ export default function SupportView() {
   const [rows, setRows] = useState(null);
   const [open, setOpen] = useState(null);
   const [creating, setCreating] = useState(Boolean(params.get('order')));
-  const [form, setForm] = useState({ subject: params.get('order') ? 'Help with my order' : '', message: '' });
-  const [reply, setReply] = useState('');
+  const [form, setForm] = useState({ subject: params.get('subject') || (params.get('order') ? 'Help with my order' : ''), message: '' });
   const [busy, setBusy] = useState(false);
-  const endRef = useRef(null);
   const c = site.contact || {};
 
   const load = useCallback(() => get('/tickets').then(setRows).catch(() => setRows([])), []);
   useEffect(() => { load(); }, [load]);
   const openTicket = useCallback(async (id) => { try { setOpen(await get(`/tickets/${id}`)); } catch (e) { toast.error(e.message); } }, []);
-  useEffect(() => { endRef.current?.scrollIntoView({ block: 'end' }); }, [open?.messages?.length]);
+  const linked = params.get('ticket'); // opened straight after a refund request
+  useEffect(() => { if (linked) openTicket(linked); }, [linked, openTicket]);
   useEffect(() => {
     const s = getSocket(); if (!s) return undefined;
     const on = (p) => { load(); if (open && p.ticketId === open._id) openTicket(open._id); };
@@ -40,28 +40,14 @@ export default function SupportView() {
       toast.success('Ticket raised — we will reply soon'); setCreating(false); setForm({ subject: '', message: '' }); load(); setOpen(t);
     } catch (er) { toast.error(er.message); } finally { setBusy(false); }
   };
-  const send = async (e) => {
-    e.preventDefault(); if (!reply.trim()) return; setBusy(true);
-    try { setOpen(await post(`/tickets/${open._id}/reply`, { text: reply.trim() })); setReply(''); load(); }
-    catch (er) { toast.error(er.message); } finally { setBusy(false); }
+  const send = async (body) => {
+    try { setOpen(await post(`/tickets/${open._id}/reply`, body)); load(); return true; }
+    catch (er) { toast.error(er.message); return false; }
   };
 
   if (!rows) return <PageSpinner />;
 
-  if (open) return (
-    <div className="card flex h-[70vh] flex-col overflow-hidden">
-      <div className="flex items-center gap-3 border-b border-stone-100 p-4"><button onClick={() => setOpen(null)}><ArrowLeft className="h-5 w-5" /></button><div className="min-w-0 flex-1"><p className="truncate font-bold">{open.subject}</p><p className="text-xs text-stone-500">Opened {dateTime(open.createdAt)}</p></div><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${TONE[open.status]}`}>{open.status.replace('_', ' ')}</span></div>
-      <div className="flex-1 space-y-3 overflow-y-auto bg-stone-50 p-4">
-        {open.messages?.map((m, i) => {
-          const mine = String(m.sender?._id || m.sender) === String(user?._id);
-          return <div key={i} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}><div className={`max-w-[80%] rounded-2xl px-4 py-2.5 text-sm ${mine ? 'bg-brand-700 text-white' : 'bg-white shadow-sm'}`}>{!mine && <p className="mb-0.5 text-xs font-semibold text-brand-700">Support</p>}<p className="whitespace-pre-wrap">{m.text}</p><p className={`mt-1 text-[11px] ${mine ? 'text-brand-100' : 'text-stone-400'}`}>{ago(m.at)}</p></div></div>;
-        })}
-        <div ref={endRef} />
-      </div>
-      {open.status === 'closed' ? <p className="p-4 text-center text-sm text-stone-500">This ticket is closed. Raise a new one if you still need help.</p> : (
-        <form onSubmit={send} className="flex gap-2 border-t border-stone-100 p-3"><input className="input" placeholder="Type your message…" value={reply} onChange={(e) => setReply(e.target.value)} /><button className="btn-primary px-4" disabled={busy}>{busy ? <Spinner className="h-4 w-4" /> : <Send className="h-4 w-4" />}</button></form>)}
-    </div>
-  );
+  if (open) return <Chat key={open._id} ticket={open} userId={user?._id} tone={TONE[open.status]} onBack={() => setOpen(null)} onSend={send} />;
 
   return (
     <div className="space-y-5">

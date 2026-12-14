@@ -1,7 +1,9 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
 import { Minus, Plus, RotateCcw } from 'lucide-react';
+import { useApp } from '@/context/Providers';
 import { get, post } from '@/lib/api';
 import { rupees, img, dateTime } from '@/lib/format';
 import { Modal, Spinner } from '@/components/ui';
@@ -30,6 +32,8 @@ export function DestinationPicker({ options, value, onChange }) {
 
 // Refund for selected items only
 export default function RefundRequest({ orderId, version, onDone }) {
+  const router = useRouter();
+  const { supportPath } = useApp();
   const [info, setInfo] = useState(null);
   const [open, setOpen] = useState(false);
   const [qty, setQty] = useState({});
@@ -51,7 +55,7 @@ export default function RefundRequest({ orderId, version, onDone }) {
     e.preventDefault();
     setBusy(true);
     try {
-      await post(`/orders/${orderId}/refunds`, {
+      const res = await post(`/orders/${orderId}/refunds`, {
         items: picked.map((i) => ({ variant: i.variant, quantity: qty[i.variant] })),
         reason, refundTo: info.destinations.includes(refundTo) ? refundTo : 'wallet',
       });
@@ -60,6 +64,7 @@ export default function RefundRequest({ orderId, version, onDone }) {
       setQty({});
       setReason('');
       onDone();
+      if (res?.ticket) router.push(`${supportPath}?ticket=${res.ticket}`); // chat with us about this refund
     } catch (er) { toast.error(er.message); } finally { setBusy(false); }
   };
 

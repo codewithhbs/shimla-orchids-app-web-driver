@@ -16,10 +16,11 @@ const NAV = [
 
 export default function AccountShell({ children }) {
   const path = usePathname();
-  const { user, logout, unread } = useApp();
+  const { user, logout, unread, isVendor } = useApp();
   return (
     <div className="container-x py-8">
       <RequireLogin title="Log in to your account">
+        {isVendor ? children : (
         <div className="grid gap-6 lg:grid-cols-[260px_1fr]">
           <aside className="lg:sticky lg:top-32 lg:self-start">
             <div className="card mb-3 hidden p-5 lg:block"><p className="text-lg font-bold">{user?.name || 'Hello!'}</p><p className="text-sm text-stone-500">+91 {user?.mobile}</p></div>
@@ -33,6 +34,7 @@ export default function AccountShell({ children }) {
           </aside>
           <div className="min-w-0">{children}</div>
         </div>
+        )}
       </RequireLogin>
     </div>
   );

@@ -11,7 +11,7 @@ import { creditAccount } from '../shared/credit.js';
 const own = (doc, req) => { doc.createdBy = req.user._id; };
 const PARTY = ['name', 'mobile', 'contactPerson', 'email', 'address', 'gstin', 'isActive'];
 
-const vendorBase = crud(Vendor, { fields: [...PARTY, 'commissionPercent', 'bulkEnabled', 'bulkDiscountPercent', 'minBulkOrder', 'creditLimit', 'creditDays'], search: ['name', 'mobile'], filters: ['isActive'], onCreate: own });
+const vendorBase = crud(Vendor, { fields: [...PARTY, 'commissionPercent', 'bulkEnabled', 'bulkDiscountPercent', 'minBulkOrder', 'creditLimit', 'creditDays'], search: ['name', 'mobile'], filters: ['isActive', 'blocked'], onCreate: own });
 export const vendors = {
   ...vendorBase,
   products: async (req, res) => ok(res, await Product.find({ vendor: req.params.id }).lean()),
@@ -19,6 +19,16 @@ export const vendors = {
     const vendor = await Vendor.findById(req.params.id).lean();
     if (!vendor) throw new ApiError(404, 'Vendor not found');
     ok(res, { name: vendor.name, ...(await creditAccount(vendor)) });
+  },
+  // Block stops portal and shop ordering. Unblock gives portal access back
+  block: async (req, res) => {
+    const vendor = await Vendor.findById(req.params.id);
+    if (!vendor) throw new ApiError(404, 'Vendor not found');
+    const { blocked } = req.valid.body;
+    vendor.set(blocked ? { blocked } : { blocked, isActive: true, bulkEnabled: true, approval: vendor.selfRegistered ? 'approved' : vendor.approval });
+    await vendor.save();
+    await audit(req, 'vendor.block', vendor, req.valid.body);
+    ok(res, vendor);
   },
   // Money received from the vendor, or a credit note for returned goods
   addPayment: async (req, res) => {
@@ -39,6 +49,7 @@ export const schemas = {
     items: z.array(z.object({ variant: id, quantity: z.number().int().min(1), purchasePrice: z.number().int().min(0) })).min(1),
   }),
   receive: z.object({ items: z.array(z.object({ variant: id, quantity: z.number().int().min(1), mrp: z.number().int().min(0).optional(), price: z.number().int().min(0).optional() })).min(1) }),
+  block: z.object({ blocked: z.boolean() }),
   vendorPayment: z.object({ amount: z.number().int().min(1), mode: z.enum(['cash', 'upi', 'bank', 'cheque', 'credit_note']), reference: z.string().max(100).optional(), note: z.string().max(300).optional() }),
   payment: z.object({ supplier: id, purchaseOrder: id.optional(), amount: z.number().int().min(1), mode: z.enum(['cash', 'upi', 'bank', 'cheque']), reference: z.string().optional() }),
 };

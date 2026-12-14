@@ -4,11 +4,12 @@ import { ok } from '../../utils/response.js';
 import { paginate } from '../../utils/pagination.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { emit } from '../admin/_helpers.js';
+import { buildMessage } from '../shared/ticket.js';
 
 const text = z.string().trim().min(1).max(2000);
 export const schemas = {
   create: z.object({ subject: z.string().trim().min(3).max(150), message: text, order: z.string().regex(/^[a-f\d]{24}$/i).optional() }),
-  reply: z.object({ text }),
+  reply: z.object({ text: z.string().trim().max(2000).optional(), replyTo: z.string().regex(/^[a-f\d]{24}$/i).optional() }),
 };
 
 async function find(req) {
@@ -31,7 +32,7 @@ export async function create(req, res) {
 export async function reply(req, res) {
   const ticket = await find(req);
   if (ticket.status === 'closed') throw new ApiError(409, 'Ticket is closed');
-  ticket.messages.push({ sender: req.user._id, text: req.valid.body.text });
+  ticket.messages.push(await buildMessage(ticket, req));
   ticket.status = 'open';
   await ticket.save();
   emit('admins:all', 'ticket:reply', { id: ticket.id });

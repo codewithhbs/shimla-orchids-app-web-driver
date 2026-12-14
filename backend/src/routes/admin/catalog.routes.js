@@ -32,6 +32,7 @@ router.use('/service-areas', resource('stores', serviceAreas));
 router.use('/delivery-slots', resource('stores', slots));
 
 router.get('/vendors/:id/products', can('vendors.read'), globalOnly, p.vendors.products);
+router.post('/vendors/:id/block', can('vendors.write'), globalOnly, validate({ body: p.schemas.block }), p.vendors.block);
 router.get('/vendors/:id/account', can('payments.read'), globalOnly, p.vendors.account);
 router.post('/vendors/:id/payments', can('payments.write'), globalOnly, validate({ body: p.schemas.vendorPayment }), p.vendors.addPayment);
 router.use('/vendors', resource('vendors', p.vendors, global));
