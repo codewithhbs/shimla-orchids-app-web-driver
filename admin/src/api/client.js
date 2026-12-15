@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-export const API_URL = import.meta.env.VITE_API_URL || 'https://shimlaapi.hbssuite.com/api/v1';
+export const API_URL = import.meta.env.VITE_API_URL || 'https://api.shimlaorchards.com/api/v1';
 const KEY = 'so_admin_auth';
 
 export const store = {

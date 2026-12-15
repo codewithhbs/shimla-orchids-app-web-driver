@@ -6,7 +6,7 @@
 //   OTA_CHANNEL=production | staging
 //   APP_LINK_DOMAIN=shimlaorchids.com
 
-const API = (process.env.EXPO_PUBLIC_API_URL || 'https://shimlaapi.hbssuite.com/api/v1').replace(/\/$/, '');
+const API = (process.env.EXPO_PUBLIC_API_URL || 'https://api.shimlaorchards.com/api/v1').replace(/\/$/, '');
 const fs = require('node:fs');
 
 const isWindows = process.platform === 'win32';

@@ -6,8 +6,8 @@ import axios from 'axios';
 import Constants from 'expo-constants';
 import * as SecureStore from 'expo-secure-store';
 
-export const API_URL = (process.env.EXPO_PUBLIC_API_URL || Constants.expoConfig?.extra?.apiUrl || 'https://shimlaapi.hbssuite.com/api/v1').replace(/\/$/, '');
-export const BASE = `https://shimlaapi.hbssuite.com/api/v1/driver`;
+export const API_URL = (process.env.EXPO_PUBLIC_API_URL || Constants.expoConfig?.extra?.apiUrl || 'https://api.shimlaorchards.com/api/v1').replace(/\/$/, '');
+export const BASE = `https://api.shimlaorchards.com/api/v1/driver`;
 
 const TOKENS = 'sr.tokens';
 let tokens = null;

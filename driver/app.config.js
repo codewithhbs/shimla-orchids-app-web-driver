@@ -1,7 +1,7 @@
 
 const API = (
   process.env.EXPO_PUBLIC_API_URL ||
-  'https://shimlaapi.hbssuite.com/api/v1'
+  'https://api.shimlaorchards.com/api/v1'
 ).replace(/\/$/, '');
 
 const fs = require('node:fs');
