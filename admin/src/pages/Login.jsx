@@ -1,57 +1,26 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { Phone, ShieldCheck, ArrowRight, ArrowLeft } from 'lucide-react';
+import { Phone, Lock, Eye, EyeOff, ArrowRight } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { errMsg } from '../api/client.js';
 import { Spinner } from '../components/ui.jsx';
 import Logo from '../components/Logo.jsx';
 
 export default function Login() {
-  const { sendOtp, verifyOtp } = useAuth();
+  const { login } = useAuth();
   const nav = useNavigate();
-  const [step, setStep] = useState('mobile');
   const [mobile, setMobile] = useState('');
-  const [otp, setOtp] = useState(['', '', '', '', '', '']);
+  const [password, setPassword] = useState('');
+  const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [timer, setTimer] = useState(0);
-  const boxes = useRef([]);
 
-  useEffect(() => {
-    if (!timer) return;
-    const t = setTimeout(() => setTimer(timer - 1), 1000);
-    return () => clearTimeout(t);
-  }, [timer]);
-
-  const send = async (e) => {
+  const submit = async (e) => {
     e?.preventDefault();
     if (!/^[6-9]\d{9}$/.test(mobile)) return toast.error('Enter valid 10-digit mobile');
+    if (!password) return toast.error('Enter password');
     setBusy(true);
-    try {
-      await sendOtp(mobile);
-      setStep('otp'); setTimer(30); toast.success('OTP sent');
-      setTimeout(() => boxes.current[0]?.focus(), 50);
-    } catch (err) { toast.error(errMsg(err)); } finally { setBusy(false); }
-  };
-
-  const verify = async (e) => {
-    e?.preventDefault();
-    const code = otp.join('');
-    if (code.length !== 6) return toast.error('Enter 6-digit OTP');
-    setBusy(true);
-    try { await verifyOtp(mobile, code); nav('/', { replace: true }); } catch (err) { toast.error(errMsg(err)); } finally { setBusy(false); }
-  };
-
-  const setDigit = (i, v) => {
-    const d = v.replace(/\D/g, '');
-    if (d.length > 1) { // paste
-      const arr = d.slice(0, 6).split('');
-      setOtp([...arr, ...Array(6 - arr.length).fill('')]);
-      boxes.current[Math.min(arr.length, 5)]?.focus();
-      return;
-    }
-    const next = [...otp]; next[i] = d; setOtp(next);
-    if (d && i < 5) boxes.current[i + 1]?.focus();
+    try { await login(mobile, password); nav('/', { replace: true }); } catch (err) { toast.error(errMsg(err)); } finally { setBusy(false); }
   };
 
   return (
@@ -68,36 +37,22 @@ export default function Login() {
       <div className="flex items-center justify-center p-6">
         <div className="w-full max-w-sm">
           <Logo />
-          {step === 'mobile' ? (
-            <form onSubmit={send} className="mt-10">
-              <h2 className="text-2xl font-bold">Admin Login</h2>
-              <p className="mt-1 text-sm text-stone-500">We'll send an OTP to your registered staff number.</p>
-              <label className="label mt-8">Mobile number</label>
-              <div className="flex items-center gap-2 rounded-xl border border-stone-200 bg-white px-3.5 focus-within:border-brand-500 focus-within:ring-4 focus-within:ring-brand-100">
-                <Phone className="h-4 w-4 text-stone-400" /><span className="text-sm font-medium text-stone-500">+91</span>
-                <input autoFocus inputMode="numeric" maxLength={10} className="w-full bg-transparent py-3 text-sm outline-none" placeholder="98765 43210" value={mobile} onChange={(e) => setMobile(e.target.value.replace(/\D/g, ''))} />
-              </div>
-              <button className="btn-primary mt-5 w-full py-3" disabled={busy}>{busy ? <Spinner className="h-4 w-4 text-white" /> : <>Send OTP <ArrowRight className="h-4 w-4" /></>}</button>
-            </form>
-          ) : (
-            <form onSubmit={verify} className="mt-10">
-              <button type="button" onClick={() => setStep('mobile')} className="mb-4 flex items-center gap-1 text-sm text-stone-500 hover:text-stone-800"><ArrowLeft className="h-4 w-4" />Change number</button>
-              <h2 className="text-2xl font-bold">Verify OTP</h2>
-              <p className="mt-1 text-sm text-stone-500">Sent to +91 {mobile}</p>
-              <div className="mt-8 flex justify-between gap-2">
-                {otp.map((d, i) => (
-                  <input key={i} ref={(el) => (boxes.current[i] = el)} inputMode="numeric" maxLength={6} value={d}
-                    onChange={(e) => setDigit(i, e.target.value)}
-                    onKeyDown={(e) => e.key === 'Backspace' && !otp[i] && i > 0 && boxes.current[i - 1].focus()}
-                    className="h-12 w-12 rounded-xl border border-stone-200 bg-white text-center text-lg font-bold outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-100" />
-                ))}
-              </div>
-              <button className="btn-primary mt-6 w-full py-3" disabled={busy}>{busy ? <Spinner className="h-4 w-4 text-white" /> : <><ShieldCheck className="h-4 w-4" />Verify & Login</>}</button>
-              <p className="mt-4 text-center text-sm text-stone-500">
-                {timer ? <>Resend OTP in 00:{String(timer).padStart(2, '0')}</> : <button type="button" onClick={send} className="font-semibold text-brand-700 hover:underline">Resend OTP</button>}
-              </p>
-            </form>
-          )}
+          <form onSubmit={submit} className="mt-10">
+            <h2 className="text-2xl font-bold">Admin Login</h2>
+            <p className="mt-1 text-sm text-stone-500">Sign in with your staff mobile number and password.</p>
+            <label className="label mt-8">Mobile number</label>
+            <div className="flex items-center gap-2 rounded-xl border border-stone-200 bg-white px-3.5 focus-within:border-brand-500 focus-within:ring-4 focus-within:ring-brand-100">
+              <Phone className="h-4 w-4 text-stone-400" /><span className="text-sm font-medium text-stone-500">+91</span>
+              <input autoFocus inputMode="numeric" maxLength={10} className="w-full bg-transparent py-3 text-sm outline-none" placeholder="98765 43210" value={mobile} onChange={(e) => setMobile(e.target.value.replace(/\D/g, ''))} />
+            </div>
+            <label className="label mt-5">Password</label>
+            <div className="flex items-center gap-2 rounded-xl border border-stone-200 bg-white px-3.5 focus-within:border-brand-500 focus-within:ring-4 focus-within:ring-brand-100">
+              <Lock className="h-4 w-4 text-stone-400" />
+              <input type={show ? 'text' : 'password'} autoComplete="current-password" className="w-full bg-transparent py-3 text-sm outline-none" placeholder="••••••••" value={password} onChange={(e) => setPassword(e.target.value)} />
+              <button type="button" onClick={() => setShow(!show)} className="text-stone-400 hover:text-stone-700">{show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button>
+            </div>
+            <button className="btn-primary mt-6 w-full py-3" disabled={busy}>{busy ? <Spinner className="h-4 w-4 text-white" /> : <>Login <ArrowRight className="h-4 w-4" /></>}</button>
+          </form>
         </div>
       </div>
     </div>

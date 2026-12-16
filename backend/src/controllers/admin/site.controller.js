@@ -34,7 +34,8 @@ export const integrationSchemas = {
   r2: z.object({ accountId: s(60), endpoint: s(200), accessKeyId: s(120), secretAccessKey: s(200), publicBucket: s(63), privateBucket: s(63), publicUrl: s(200), signedUrlExpires: z.coerce.number().int().min(60).max(86400), clear_secretAccessKey: z.boolean() }).partial(),
   smtp: z.object({ enabled: z.boolean(), host: s(120), port: z.coerce.number().int().min(1).max(65535), secure: z.boolean(), user: s(120), pass: s(200), fromName: s(60), fromEmail: s(120), notifyEmail: s(200), clear_pass: z.boolean() }).partial(),
   whatsapp: z.object({ enabled: z.boolean(), apiVersion: s(10), phoneNumberId: s(40), businessAccountId: s(40), accessToken: s(600), otpTemplate: s(80), otpLanguage: s(10), otpCopyButton: z.boolean(), clear_accessToken: z.boolean() }).partial(),
-  sms: z.object({ provider: z.enum(['msg91']), authKey: s(120), templateId: s(80), otpChannel: z.enum(['sms', 'whatsapp', 'both']), clear_authKey: z.boolean() }).partial(),
+  hoverchat: z.object({ enabled: z.boolean(), baseUrl: s(200), apiKey: s(200), apiSecret: s(200), channelId: s(80), otpTemplate: s(80), otpLanguage: s(10), otpCopyButton: z.boolean(), sendPath: s(120), clear_apiKey: z.boolean(), clear_apiSecret: z.boolean() }).partial(),
+  sms: z.object({ provider: z.enum(['msg91']), authKey: s(120), templateId: s(80), otpChannel: z.enum(['hoverchat', 'sms', 'whatsapp', 'both']), clear_authKey: z.boolean() }).partial(),
 };
 
 export const integrations = {

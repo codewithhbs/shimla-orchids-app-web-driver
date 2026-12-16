@@ -66,10 +66,26 @@ const TABS = [
     testHint: 'Checks the number. Enter a mobile to also send Meta’s hello_world template.', testTo: '9876543210',
   },
   {
+    id: 'hoverchat', label: 'HoverChat (WhatsApp OTP)', icon: MessageCircle, desc: 'OTP on WhatsApp via HoverChat using approved template.',
+    doc: 'https://hoverchat.hovermessage.com',
+    fields: [
+      ['enabled', 'Enable HoverChat', 'switch'],
+      ['baseUrl', 'API base URL', 'text'],
+      ['apiKey', 'API key', 'secret'],
+      ['apiSecret', 'API secret', 'secret'],
+      ['channelId', 'Channel ID', 'text'],
+      ['otpTemplate', 'OTP template name', 'text', 'Must be APPROVED, e.g. otp_verify'],
+      ['otpLanguage', 'OTP template language', 'text', 'en_US / en / hi'],
+      ['otpCopyButton', 'Template has copy-code button', 'switch'],
+      ['sendPath', 'Send message path', 'text', 'HoverChat send-message endpoint'],
+    ],
+    testHint: 'Lists APPROVED templates and checks your OTP template. Enter a mobile to also send a test OTP 123456.', testTo: '9876543210',
+  },
+  {
     id: 'sms', label: 'SMS / OTP', icon: Smartphone, desc: 'Login OTP delivery for customer app, website, driver app and admin.',
     doc: 'https://control.msg91.com/app/',
     fields: [
-      ['otpChannel', 'Send OTP via', 'select', 'WhatsApp needs WhatsApp API configured', [{ value: 'sms', label: 'SMS (MSG91)' }, { value: 'whatsapp', label: 'WhatsApp' }, { value: 'both', label: 'SMS + WhatsApp' }]],
+      ['otpChannel', 'Send OTP via', 'select', 'WhatsApp needs WhatsApp API configured', [{ value: 'hoverchat', label: 'WhatsApp (HoverChat)' }, { value: 'sms', label: 'SMS (MSG91)' }, { value: 'whatsapp', label: 'WhatsApp' }, { value: 'both', label: 'SMS + WhatsApp' }]],
       ['authKey', 'MSG91 Auth key', 'secret'],
       ['templateId', 'MSG91 OTP template ID', 'text', 'DLT approved template with ##OTP##'],
     ],
@@ -167,7 +183,7 @@ export default function Integrations() {
   const status = (id) => {
     const v = data?.[id];
     if (!v) return false;
-    return { razorpay: v.keyId && v.has_keySecret, r2: v.accessKeyId && v.has_secretAccessKey && v.publicBucket, smtp: v.enabled && v.host, whatsapp: v.enabled && v.phoneNumberId && v.has_accessToken, sms: v.otpChannel === 'whatsapp' ? data.whatsapp?.enabled : v.has_authKey && v.templateId }[id];
+    return { razorpay: v.keyId && v.has_keySecret, r2: v.accessKeyId && v.has_secretAccessKey && v.publicBucket, smtp: v.enabled && v.host, whatsapp: v.enabled && v.phoneNumberId && v.has_accessToken, hoverchat: v.enabled && v.has_apiKey && v.has_apiSecret && v.channelId, sms: v.otpChannel === 'hoverchat' ? data.hoverchat?.enabled : v.otpChannel === 'whatsapp' ? data.whatsapp?.enabled : v.has_authKey && v.templateId }[id];
   };
   return (
     <>

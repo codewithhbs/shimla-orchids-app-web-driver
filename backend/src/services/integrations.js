@@ -67,14 +67,28 @@ export const INTEGRATIONS = {
       otpCopyButton: true,
     }),
   },
+  hoverchat: {
+    secrets: ["apiKey", "apiSecret"],
+    defaults: () => ({
+      enabled: Boolean(e.HOVERCHAT_API_KEY),
+      baseUrl: e.HOVERCHAT_BASE_URL || "https://hoverchat.hovermessage.com",
+      apiKey: e.HOVERCHAT_API_KEY || "",
+      apiSecret: e.HOVERCHAT_API_SECRET || "",
+      channelId: e.HOVERCHAT_CHANNEL_ID || "",
+      otpTemplate: "otp_verify",
+      otpLanguage: "en_US",
+      otpCopyButton: false,
+      sendPath: "/api/v1/messages/send", // confirm against HoverChat API docs
+    }),
+  },
   sms: {
     secrets: ["authKey"],
     defaults: () => ({
       provider: "msg91",
       authKey: e.MSG91_AUTH_KEY || "",
       templateId: e.MSG91_TEMPLATE_ID || "",
-      otpChannel: "sms",
-    }), // sms | whatsapp | both
+      otpChannel: "hoverchat",
+    }), // hoverchat | sms | whatsapp | both
   },
 };
 export const NAMES = Object.keys(INTEGRATIONS);
@@ -295,6 +309,65 @@ export async function sendWhatsAppOtp(mobile, otp) {
   });
 }
 
+/* ---------- HoverChat (WhatsApp) ---------- */
+async function hoverchat(c, path, init = {}) {
+  const res = await fetch(`${c.baseUrl.replace(/\/$/, "")}${path}`, {
+    ...init,
+    headers: {
+      "X-API-Key": c.apiKey,
+      "X-API-Secret": c.apiSecret,
+      "X-Channel-Id": c.channelId,
+      "Content-Type": "application/json",
+      ...init.headers,
+    },
+    signal: AbortSignal.timeout(10000),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok || body.success === false)
+    throw new Error(
+      `HoverChat ${res.status}: ${body.error?.message || body.message || body.error || "request failed"}`,
+    );
+  return body;
+}
+
+async function hoverchatConfig() {
+  const c = await getIntegration("hoverchat");
+  if (!c.enabled || !c.apiKey || !c.apiSecret || !c.channelId)
+    throw new Error("HoverChat not configured");
+  return c;
+}
+
+export async function listHoverchatTemplates(status = "APPROVED") {
+  const c = await hoverchatConfig();
+  return hoverchat(c, `/api/v1/templates?status=${encodeURIComponent(status)}`);
+}
+
+export async function sendHoverchatOtp(mobile, otp) {
+  const c = await hoverchatConfig();
+  const components = [
+    { type: "body", parameters: [{ type: "text", text: String(otp) }] },
+  ];
+  if (c.otpCopyButton)
+    components.push({
+      type: "button",
+      sub_type: "url",
+      index: "0",
+      parameters: [{ type: "text", text: String(otp) }],
+    });
+  return hoverchat(c, c.sendPath || "/api/v1/messages/send", {
+    method: "POST",
+    body: JSON.stringify({
+      to: waNumber(mobile),
+      type: "template",
+      template: {
+        name: c.otpTemplate || "otp_verify",
+        language: { code: c.otpLanguage || "en_US" },
+        components,
+      },
+    }),
+  });
+}
+
 export async function sendSmsOtp(mobile, otp) {
   const c = await getIntegration("sms");
   if (!c.authKey || !c.templateId) throw new Error("MSG91 not configured");
@@ -317,6 +390,7 @@ export async function sendSmsOtp(mobile, otp) {
 // OTP via channel chosen in admin
 export async function deliverOtp(mobile, otp) {
   const { otpChannel } = await getIntegration("sms");
+  if (otpChannel === "hoverchat") return sendHoverchatOtp(mobile, otp);
   if (otpChannel === "whatsapp") return sendWhatsAppOtp(mobile, otp);
   if (otpChannel === "both") {
     const r = await Promise.allSettled([
@@ -389,6 +463,15 @@ export async function testIntegration(name, { to } = {}) {
     if (to) await sendWhatsAppTemplate(to, "hello_world", "en_US");
     return done({
       message: `${info.verified_name || "Number"} (${info.display_phone_number}) · quality ${info.quality_rating || "—"}${to ? ` · hello_world sent to ${to}` : ""}`,
+    });
+  }
+  if (name === "hoverchat") {
+    const r = await listHoverchatTemplates("APPROVED");
+    const names = (r.data || []).map((t) => t.name);
+    const t = (await getIntegration("hoverchat")).otpTemplate;
+    if (to) await sendHoverchatOtp(to, "123456");
+    return done({
+      message: `Connected. ${names.length} approved template(s)${names.includes(t) ? `, "${t}" found` : `, WARNING: "${t}" not approved/found`}${to ? ` · test OTP sent to ${to}` : ""}`,
     });
   }
   if (name === "sms") {

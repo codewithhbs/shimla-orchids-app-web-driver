@@ -13,6 +13,7 @@ const schema = new mongoose.Schema({
   walletBalance: { type: Number, default: 0, min: 0 }, // paise
   role: ref('Role'),
   stores: [ref('Store')], // staff branch access; empty = all branches
+  passwordHash: { type: String, select: false }, // staff (admin) login only
   isActive: { type: Boolean, default: true },
   lastLoginAt: Date,
   deletedAt: Date,

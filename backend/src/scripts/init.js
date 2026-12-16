@@ -4,6 +4,7 @@ import 'dotenv/config';
 import mongoose from 'mongoose';
 import { Role, User, Store, ServiceArea, Setting } from '../models/index.js';
 import { createIndexes } from './indexes.js';
+import { hashPassword } from '../utils/password.js';
 
 const upsert = async (Model, filter, data) => (await Model.findOne(filter)) || Model.create({ ...filter, ...data });
 
@@ -20,6 +21,10 @@ try {
   const admin = await upsert(User, { mobile: ADMIN_MOBILE }, { type: 'staff', name: 'Admin', role: role._id });
   if (admin.type !== 'staff') throw new Error('ADMIN_MOBILE already belongs to a non-staff user');
   if (!admin.role) { admin.role = role._id; await admin.save(); }
+  if (process.env.ADMIN_PASSWORD) { // set/reset admin password: ADMIN_PASSWORD='...' npm run init
+    if (process.env.ADMIN_PASSWORD.length < 8) throw new Error('ADMIN_PASSWORD min 8 chars');
+    await User.updateOne({ _id: admin._id }, { passwordHash: await hashPassword(process.env.ADMIN_PASSWORD) });
+  }
 
   const store = await upsert(Store, { isDefault: true }, { name: 'Shimla Orchids Main', code: 'MAIN', type: 'main' });
   if (!(await ServiceArea.exists({ store: store._id }))) await ServiceArea.create({ store: store._id, name: 'Main Area', pincodes });

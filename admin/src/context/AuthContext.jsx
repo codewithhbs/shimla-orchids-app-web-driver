@@ -30,9 +30,8 @@ export function AuthProvider({ children }) {
     return () => window.removeEventListener('auth:logout', onLogout);
   }, []);
 
-  const sendOtp = (mobile) => axios.post(`${API_URL}/admin/auth/send-otp`, { mobile });
-  const verifyOtp = async (mobile, otp) => {
-    const { data } = await axios.post(`${API_URL}/admin/auth/verify-otp`, { mobile, otp });
+  const login = async (mobile, password) => {
+    const { data } = await axios.post(`${API_URL}/admin/auth/login`, { mobile, password });
     const { user: u, accessToken, refreshToken } = data.data;
     store.set({ user: u, accessToken, refreshToken });
     setUser(u);
@@ -43,7 +42,7 @@ export function AuthProvider({ children }) {
     return list.includes('*') || list.includes(perm);
   };
 
-  return <AuthContext.Provider value={{ user, ready, sendOtp, verifyOtp, logout, can }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ user, ready, login, logout, can }}>{children}</AuthContext.Provider>;
 }
 
 export const useAuth = () => useContext(AuthContext);

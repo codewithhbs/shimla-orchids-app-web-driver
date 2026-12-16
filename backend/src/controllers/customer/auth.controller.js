@@ -7,6 +7,7 @@ import { logger } from '../../config/logger.js';
 import { queues } from '../../queues/index.js';
 import { issueTokens, readRefresh, rotateTokens, revokeSession, revokeAll } from '../../utils/session.js';
 import { ok } from '../../utils/response.js';
+import { isTestMobile, TEST_OTP } from '../../utils/testAccount.js';
 import { ApiError } from '../../utils/ApiError.js';
 
 const mobile = z.string().regex(/^[6-9]\d{9}$/);
@@ -32,11 +33,11 @@ export async function sendOtp(req, res) {
   await check(m);
   const wait = await redis.set(k('wait', m), 1, 'EX', Number(process.env.OTP_RESEND_SECONDS || 30), 'NX');
   if (!wait) throw new ApiError(429, 'Wait before resending');
-  // const otp = String(crypto.randomInt(100000, 1000000));
-  const otp = String(123456); // for testing
-  console.log(`Sending OTP to ${m}: ${otp}`); // Log the OTP for debugging purposes
+  const test = isTestMobile(m);
+  const otp = test ? TEST_OTP : String(crypto.randomInt(100000, 1000000));
   await redis.set(k('otp', m), hash(otp), 'EX', Number(process.env.OTP_EXPIRES_SECONDS || 300));
-  if (env.NODE_ENV === 'development') logger.info(`DEV OTP ${m}: ${otp}`);
+  if (test) { /* test number: skip sending */ }
+  else if (env.NODE_ENV === 'development') logger.info(`DEV OTP ${m}: ${otp}`);
   else await queues.sms.add('otp', { mobile: m, otp }, { removeOnComplete: true, removeOnFail: true });
   ok(res, { sent: true });
 }
@@ -44,7 +45,6 @@ export async function sendOtp(req, res) {
 // Sign in and sign up: mobile + OTP only
 export async function verifyOtp(req, res) {
   const { mobile: m, otp } = req.valid.body;
-  console.log("Verify OTP Request:", req.valid.body)
   const tries = await redis.incr(k('tries', m));
   if (tries === 1) await redis.expire(k('tries', m), 900);
   if (tries > Number(process.env.OTP_MAX_ATTEMPTS || 5)) throw new ApiError(429, 'Too many attempts');
@@ -52,7 +52,6 @@ export async function verifyOtp(req, res) {
   if (!(await redis.del(k('otp', m)))) throw new ApiError(400, 'OTP already used');
   await redis.del(k('tries', m));
   let user = await check(m);
-  console.log("User:", user)
   const isNew = !user;
   user ??= new User({ mobile: m, type: 'customer' });
   user.lastLoginAt = new Date();
