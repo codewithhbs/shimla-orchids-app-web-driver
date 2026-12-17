@@ -62,7 +62,7 @@ export const INTEGRATIONS = {
       phoneNumberId: e.WA_PHONE_NUMBER_ID || "",
       businessAccountId: e.WA_BUSINESS_ACCOUNT_ID || "",
       accessToken: e.WA_ACCESS_TOKEN || "",
-      otpTemplate: "",
+      otpTemplate: "otp_verify",
       otpLanguage: "en",
       otpCopyButton: true,
     }),
